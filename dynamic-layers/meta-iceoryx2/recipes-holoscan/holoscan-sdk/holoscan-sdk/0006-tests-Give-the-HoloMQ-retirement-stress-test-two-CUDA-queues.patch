@@ -1,4 +1,6 @@
+From 66d2431e577f7d3422860b5ccd61478df685b55e Mon Sep 17 00:00:00 2001
 From: Ilies CHERGUI <ichergui@nvidia.com>
+Date: Mon, 31 Aug 2026 13:46:14 -0700
 Subject: [PATCH] tests: Give the HoloMQ retirement stress test two CUDA queues
 
 cuda_retirement_randomized_stress_test_device and _pinned hold one reader
@@ -14,12 +16,12 @@ tests only.
 
 Upstream-Status: Pending
 Signed-off-by: Ilies CHERGUI <ichergui@nvidia.com>
----
+
 diff --git a/tests/holomq/unit/CMakeLists.txt b/tests/holomq/unit/CMakeLists.txt
-index 95d2e0efd..02904a91f 100644
+index 7dc983af2..73a7d9a3d 100644
 --- a/tests/holomq/unit/CMakeLists.txt
 +++ b/tests/holomq/unit/CMakeLists.txt
-@@ -188,8 +188,11 @@ if(NOT cuda_test_sources STREQUAL "")
+@@ -204,8 +204,11 @@ if(NOT cuda_test_sources STREQUAL "")
          add_test(NAME cuda_retirement_randomized_stress_test_${storage}
              COMMAND $<TARGET_FILE:${CUDA_PROJECT_NAME}>
                  "--gtest_filter=*CudaBufferFanoutTest.RandomizedReleaseAndClosingNeverReuseAnUnreadSlot/${parameter}")

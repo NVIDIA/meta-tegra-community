@@ -1,4 +1,4 @@
-From 7b87af21e9c6174ca36dd20800c575349fac5397 Mon Sep 17 00:00:00 2001
+From b17d4a9ae99054868b94f3628c86e45c1c300469 Mon Sep 17 00:00:00 2001
 From: Ilies CHERGUI <ichergui@nvidia.com>
 Date: Thu, 1 Oct 2026 14:46:19 -0700
 Subject: [PATCH] tests: Allow installing the Python suites' helpers
@@ -22,7 +22,7 @@ package.
 
 Upstream-Status: Pending
 Signed-off-by: Ilies CHERGUI <ichergui@nvidia.com>
----
+
 diff --git a/cmake/modules/HoloscanInstallTests.cmake b/cmake/modules/HoloscanInstallTests.cmake
 index 05c881880..6c6f6e6ce 100644
 --- a/cmake/modules/HoloscanInstallTests.cmake
@@ -92,7 +92,7 @@ index 05c881880..6c6f6e6ce 100644
 +    endforeach()
 +endfunction()
 diff --git a/examples/flatbuffer_schemas/descriptor_tensor_external_topic/cpp/CMakeLists.txt b/examples/flatbuffer_schemas/descriptor_tensor_external_topic/cpp/CMakeLists.txt
-index 818f6da36..7222910bf 100644
+index f02334a4b..4c03099f0 100644
 --- a/examples/flatbuffer_schemas/descriptor_tensor_external_topic/cpp/CMakeLists.txt
 +++ b/examples/flatbuffer_schemas/descriptor_tensor_external_topic/cpp/CMakeLists.txt
 @@ -64,6 +64,11 @@ if(BUILD_TESTING)
@@ -122,7 +122,7 @@ index edb66de63..78fc68954 100644
      add_test(NAME python-inference.bindings
          COMMAND "${Python3_EXECUTABLE}" -m pytest -q
 diff --git a/modules/vision/python/CMakeLists.txt b/modules/vision/python/CMakeLists.txt
-index 0d3096084..571821a9e 100644
+index 67c64dc94..4e3a9280e 100644
 --- a/modules/vision/python/CMakeLists.txt
 +++ b/modules/vision/python/CMakeLists.txt
 @@ -93,6 +93,9 @@ if(HOLOSCAN_BUILD_TESTS AND BUILD_TESTING)
@@ -136,10 +136,10 @@ index 0d3096084..571821a9e 100644
      add_test(NAME python-vision.bindings
          COMMAND "${Python3_EXECUTABLE}" -m pytest -q
 diff --git a/modules/visualization/python/CMakeLists.txt b/modules/visualization/python/CMakeLists.txt
-index 5a62b236f..a3b4d5553 100644
+index 14515694c..efd68b8f7 100644
 --- a/modules/visualization/python/CMakeLists.txt
 +++ b/modules/visualization/python/CMakeLists.txt
-@@ -73,6 +73,9 @@ if(HOLOSCAN_BUILD_TESTS AND BUILD_TESTING)
+@@ -118,6 +118,9 @@ if(HOLOSCAN_BUILD_TESTS AND BUILD_TESTING)
      target_link_libraries(holoscan_visualization_python_plan
          PRIVATE holoscan::visualization::op_holoviz)
      add_dependencies(holoscan-python holoscan_visualization_python_plan)
@@ -150,29 +150,26 @@ index 5a62b236f..a3b4d5553 100644
      add_test(NAME python-visualization.bindings
          COMMAND "${Python3_EXECUTABLE}" -m pytest -q
 diff --git a/python/tests/core/CMakeLists.txt b/python/tests/core/CMakeLists.txt
-index 35383d7a8..84e531463 100644
+index e8bb85a68..503d4d0e7 100644
 --- a/python/tests/core/CMakeLists.txt
 +++ b/python/tests/core/CMakeLists.txt
-@@ -49,14 +49,17 @@ endif()
- find_package(Python 3.12 REQUIRED COMPONENTS Interpreter Development.SABIModule)
- 
- if(HOLOSCAN_PYTHON_NANOBIND_SPLIT_MODE_PROTOTYPE)
-+    # NOSTRIP, as for the SDK's own modules: once installed, keep the symbols
-+    # for the debug package rather than letting nanobind link with -Wl,-s.
+@@ -92,13 +92,14 @@ if(HOLOSCAN_PYTHON_NANOBIND_SPLIT_MODE_PROTOTYPE)
      nanobind_add_module(holoscan_python_test_support
          BACKEND_MODULE nanobind_backend
          STABLE_ABI_VERSION 3.12
 +        NOSTRIP
+         allocator_test_support.cpp
          operator_test_support.cpp
+         dlpack_producer_support.cpp
          phase_counter_support.cpp
      )
  else()
 -    nanobind_add_module(holoscan_python_test_support STABLE_ABI
 +    nanobind_add_module(holoscan_python_test_support STABLE_ABI NOSTRIP
+         allocator_test_support.cpp
          operator_test_support.cpp
-         phase_counter_support.cpp)
- endif()
-@@ -79,7 +82,7 @@ add_dependencies(
+         dlpack_producer_support.cpp
+@@ -129,7 +130,7 @@ add_dependencies(
  # A synthetic constructor-handle provider built like an independent package: its own nanobind
  # domain, so it shares no binding-library type registry with Holoscan's extension.
  nanobind_add_module(holoscan_python_constructor_handle_provider
@@ -181,7 +178,7 @@ index 35383d7a8..84e531463 100644
      NB_DOMAIN holoscan_test_constructor_handle_provider
      constructor_handle_provider.cpp
  )
-@@ -152,7 +155,7 @@ holoscan_add_flatbuffer_schema(
+@@ -273,7 +274,7 @@ holoscan_add_flatbuffer_schema(
      MAX_SERIALIZED_SIZE 2097152
      PYTHON
  )
@@ -190,7 +187,7 @@ index 35383d7a8..84e531463 100644
  target_link_libraries(python_core_byte_schema_support PRIVATE
      holoscan::core python_core_byte_payload_generated)
  set_target_properties(python_core_byte_schema_support PROPERTIES
-@@ -627,3 +630,43 @@ if(HOLOSCAN_BUILD_BENCHMARKS)
+@@ -794,3 +795,43 @@ if(HOLOSCAN_BUILD_BENCHMARKS)
          set_tests_properties(BENCHMARK_PYTHON_SCHEMA_BYTES PROPERTIES LABELS benchmark TIMEOUT 120)
      endif()
  endif()

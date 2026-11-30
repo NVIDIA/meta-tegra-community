@@ -1,4 +1,6 @@
+From 2a8a607d37115ac43f19d0b19735eb833e4910a1 Mon Sep 17 00:00:00 2001
 From: Ilies CHERGUI <ichergui@nvidia.com>
+Date: Mon, 31 Aug 2026 13:46:14 -0700
 Subject: [PATCH] tests: Allow installing the C++ ctest entries' programs
 
 Beside the gtest suites, the C++ test directories register ctest entries
@@ -24,9 +26,9 @@ paths instead.
 
 Upstream-Status: Pending
 Signed-off-by: Ilies CHERGUI <ichergui@nvidia.com>
----
+
 diff --git a/benchmark/runtime/CMakeLists.txt b/benchmark/runtime/CMakeLists.txt
-index b868a4c08..749e15918 100644
+index c82419674..594ebfd1d 100644
 --- a/benchmark/runtime/CMakeLists.txt
 +++ b/benchmark/runtime/CMakeLists.txt
 @@ -266,6 +266,10 @@ target_link_libraries(runtime_control_loop_benchmark PRIVATE
@@ -73,10 +75,10 @@ index 006857faf..b438c7f50 100644
  
  install(TARGETS notification_bridge
 diff --git a/python/tests/core/CMakeLists.txt b/python/tests/core/CMakeLists.txt
-index 84e531463..0f75e563a 100644
+index 503d4d0e7..eb129d9a9 100644
 --- a/python/tests/core/CMakeLists.txt
 +++ b/python/tests/core/CMakeLists.txt
-@@ -582,6 +582,10 @@ endif()
+@@ -747,6 +747,10 @@ endif()
  add_library(python_cuda_event_record_counter SHARED cuda_event_record_counter.cpp)
  target_link_libraries(python_cuda_event_record_counter PRIVATE CUDA::cudart ${CMAKE_DL_LIBS})
  add_dependencies(holoscan-python-tests python_cuda_event_record_counter)
@@ -88,10 +90,10 @@ index 84e531463..0f75e563a 100644
  foreach(policy IN ITEMS shared per_partition)
      # Append so an existing preload, such as a sanitizer runtime, stays first.
 diff --git a/tests/channel/CMakeLists.txt b/tests/channel/CMakeLists.txt
-index 8e67baaf6..107d476f4 100644
+index 0cf19c3f7..5cb6b2ef6 100644
 --- a/tests/channel/CMakeLists.txt
 +++ b/tests/channel/CMakeLists.txt
-@@ -104,6 +104,9 @@ holoscan_configure_readiness_portability_target(channel_readiness_unsupported_po
+@@ -107,6 +107,9 @@ holoscan_configure_readiness_portability_target(channel_readiness_unsupported_po
  add_test(NAME CMAKE_PORTABILITY.readiness_unsupported_symbols
      COMMAND channel_readiness_unsupported_portability
  )
@@ -102,10 +104,10 @@ index 8e67baaf6..107d476f4 100644
  # The optimized positive fixture above must retain real references to both implementation files.
  # Omitting those files from an otherwise identical target must therefore fail at link time.
 diff --git a/tests/compiler/CMakeLists.txt b/tests/compiler/CMakeLists.txt
-index 1d2741730..ecc454656 100644
+index 677072ffc..c3196deac 100644
 --- a/tests/compiler/CMakeLists.txt
 +++ b/tests/compiler/CMakeLists.txt
-@@ -295,3 +295,8 @@ set_tests_properties(COMPILE_PURITY.no_forbidden_mutation_calls
+@@ -358,3 +358,8 @@ set_tests_properties(COMPILE_PURITY.no_forbidden_mutation_calls
  
  # Ship this suite when the build opts into installing tests.
  holoscan_install_test_targets(TARGETS compile_test)
@@ -115,10 +117,10 @@ index 1d2741730..ecc454656 100644
 +    holoscan_install_test_helpers(TARGETS partition_environment_process_probe)
 +endif()
 diff --git a/tests/runtime/CMakeLists.txt b/tests/runtime/CMakeLists.txt
-index 9b0d14b7a..b5e549172 100644
+index 3f8e19ea8..5c0f4041b 100644
 --- a/tests/runtime/CMakeLists.txt
 +++ b/tests/runtime/CMakeLists.txt
-@@ -325,6 +325,11 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+@@ -417,6 +417,11 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
          liveness-polling
          liveness-uncooperative
      )
@@ -131,15 +133,13 @@ index 9b0d14b7a..b5e549172 100644
          add_test(
              NAME RUNTIME.RunSession.ManagedSignals.${scenario}
 diff --git a/tests/system/CMakeLists.txt b/tests/system/CMakeLists.txt
-index 27998abc4..32e471480 100644
+index 340fc97df..0c1a50756 100644
 --- a/tests/system/CMakeLists.txt
 +++ b/tests/system/CMakeLists.txt
-@@ -827,9 +827,21 @@ target_link_libraries(interprocess_runtime_child PRIVATE holoscan::core)
- 
+@@ -916,9 +916,19 @@ target_link_libraries(interprocess_runtime_child PRIVATE
  add_executable(interprocess_runtime_smoke interprocess_runtime_smoke.cpp)
- target_link_libraries(interprocess_runtime_smoke PRIVATE holoscan::core)
-+# An installed smoke test execs the installed child, which holoscan_install_test_helpers()
-+# puts at its build-tree path under helpers/; the build-tree one is not there.
+ target_link_libraries(interprocess_runtime_smoke PRIVATE
+     holoscan::core holoscan_subprocess_test_support)
 +if(HOLOSCAN_INSTALL_TESTS_DIR AND COMMAND holoscan_install_test_helpers)
 +    file(RELATIVE_PATH _interprocess_runtime_child_dir
 +        "${holoscan_BINARY_DIR}" "${CMAKE_CURRENT_BINARY_DIR}")
@@ -157,7 +157,7 @@ index 27998abc4..32e471480 100644
  add_dependencies(interprocess_runtime_smoke interprocess_runtime_child)
  
  # REQ: CHAN-086
-@@ -1027,11 +1039,26 @@ add_dependencies(flatbuffer_schema_evolution_characterization
+@@ -1116,11 +1126,26 @@ add_dependencies(flatbuffer_schema_evolution_characterization
      flatbuffer_schema_evolution_artifacts
      flatbuffer_schema_evolution_v2_package)
  target_compile_features(flatbuffer_schema_evolution_characterization PRIVATE cxx_std_20)
@@ -187,7 +187,7 @@ index 27998abc4..32e471480 100644
  target_include_directories(flatbuffer_schema_evolution_characterization
      PRIVATE
          "${schema_evolution_generated_dir}"
-@@ -1437,3 +1464,24 @@ if(HOLOSCAN_BUILD_TESTING_LIBRARY)
+@@ -1592,3 +1617,24 @@ if(HOLOSCAN_BUILD_TESTING_LIBRARY)
          TEST_PREFIX OPERATOR_TESTING_SCHEMA. WORKING_DIRECTORY ${holoscan_BINARY_DIR})
      holoscan_install_test_targets(TARGETS operator_test_schema_test)
  endif()

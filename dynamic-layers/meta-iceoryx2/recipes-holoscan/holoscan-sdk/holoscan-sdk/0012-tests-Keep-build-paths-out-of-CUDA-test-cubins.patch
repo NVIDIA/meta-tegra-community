@@ -1,0 +1,178 @@
+From 58ae9a339aaaa8f191b62002889200d2a62a014b Mon Sep 17 00:00:00 2001
+From: JC Fillion-Robin <jcfr@nvidia.com>
+Date: Fri, 4 Dec 2026 01:53:30 -0500
+Subject: [PATCH] tests: keep build paths out of CUDA test cubins
+
+Backport the SDK's opt-in device-link launcher to the 5.1 source. Make
+nvlink's build paths relative for the CDP test binaries with Ninja and
+Unix Makefiles. Include exact-prefix handling, launcher dependencies
+and the native Linux CTest regression cases.
+
+SDK source range: 475b456c8043dd77753768a661e56b168c68640d..
+                  58ae9a339aaaa8f191b62002889200d2a62a014b
+
+Upstream-Status: Pending
+
+diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
+index a7aab52ce..57d989ca0 100644
+--- a/tests/CMakeLists.txt
++++ b/tests/CMakeLists.txt
+@@ -30,6 +30,11 @@ endfunction()
+ include("${CMAKE_CURRENT_LIST_DIR}/cmake/compile_fail_test.cmake")
+ 
+ if(Python3_Interpreter_FOUND)
++    if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux" AND NOT CMAKE_CROSSCOMPILING)
++        add_test(NAME CUDA_EXECUTION.device_link_paths
++            COMMAND "${Python3_EXECUTABLE}" -m pytest -q
++                "${CMAKE_CURRENT_LIST_DIR}/cuda_execution/test_cuda_device_link.py")
++    endif()
+     add_test(NAME INSTALLED_CONSUMERS.preparation_contract
+         COMMAND "${Python3_EXECUTABLE}" -m pytest -q
+             "${CMAKE_CURRENT_LIST_DIR}/cmake/test_consumer_preparation.py")
+diff --git a/tests/cuda_execution/CMakeLists.txt b/tests/cuda_execution/CMakeLists.txt
+index 77d203769..9f35501ba 100644
+--- a/tests/cuda_execution/CMakeLists.txt
++++ b/tests/cuda_execution/CMakeLists.txt
+@@ -73,7 +73,24 @@ set_tests_properties(CUDA_EXECUTION.GPUResidentMappedInput
+ # Probe device linking rather than excluding capable systems by host architecture.
+ include("${CMAKE_CURRENT_LIST_DIR}/check_cuda_dynamic_parallelism.cmake")
+ holoscan_check_cuda_dynamic_parallelism(_holoscan_test_cdp_supported)
++set(HOLOSCAN_CUDA_TEST_DEVICE_LINK_PATH_PREFIX "" CACHE PATH
++    "Make CUDA test device-link paths under this prefix relative")
+ if(_holoscan_test_cdp_supported)
++    if(HOLOSCAN_CUDA_TEST_DEVICE_LINK_PATH_PREFIX AND CMAKE_CUDA_COMPILER_ID STREQUAL "NVIDIA")
++        find_package(Python3 REQUIRED COMPONENTS Interpreter)
++        if(CMAKE_GENERATOR STREQUAL "Unix Makefiles")
++            # Keep library paths visible to the launcher in the device-link command.
++            set(CMAKE_CUDA_USE_RESPONSE_FILE_FOR_LIBRARIES OFF)
++        endif()
++        set(_holoscan_device_link_launcher "${CMAKE_CURRENT_LIST_DIR}/cuda_device_link.py")
++        # nvlink records its arguments in the cubin. Keep build paths out of the
++        # packaged tests without changing how the compiler resolves those paths.
++        string(PREPEND CMAKE_CUDA_DEVICE_LINK_EXECUTABLE
++            "\"${Python3_EXECUTABLE}\" "
++            "\"${_holoscan_device_link_launcher}\" "
++            "\"${HOLOSCAN_CUDA_TEST_DEVICE_LINK_PATH_PREFIX}\" ")
++    endif()
++
+     # CDP must be device-linked separately; keep relocatable device code out of the ordinary suite.
+     add_executable(gpu_resident_cdp_fallback_test test_gpu_resident_cdp_fallback.cu)
+     set_target_properties(gpu_resident_cdp_fallback_test PROPERTIES
+@@ -104,6 +121,10 @@ if(_holoscan_test_cdp_supported)
+         WORKING_DIRECTORY ${holoscan_BINARY_DIR}
+         PROPERTIES TIMEOUT 20 LABELS "cuda;negative" RUN_SERIAL TRUE
+     )
++    if(_holoscan_device_link_launcher)
++        set_property(TARGET gpu_resident_cdp_fallback_test cuda_conditional_launch_restrictions_test
++            APPEND PROPERTY LINK_DEPENDS "${_holoscan_device_link_launcher}")
++    endif()
+ else()
+     message(STATUS
+         "Skipping CDP characterization targets: this CUDA toolchain cannot device-link "
+diff --git a/tests/cuda_execution/cuda_device_link.py b/tests/cuda_execution/cuda_device_link.py
+new file mode 100644
+index 000000000..3aad54ff6
+--- /dev/null
++++ b/tests/cuda_execution/cuda_device_link.py
+@@ -0,0 +1,51 @@
++#!/usr/bin/env python3
++# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
++# SPDX-License-Identifier: Apache-2.0
++
++"""Make paths under the selected prefix relative in an nvcc device link."""
++
++import os
++import sys
++from itertools import pairwise
++
++
++def relative_command(command: list[str], prefix: str) -> list[str]:
++    root = os.path.abspath(prefix)
++    prefix = os.path.join(root, "")
++    relative_root = os.path.relpath(root)
++
++    def rewrite_path(path: str) -> str:
++        if path == root:
++            return relative_root
++        if path.startswith(prefix):
++            # Preserve lookup through symlinks followed by a parent component.
++            return relative_root + os.sep + path[len(prefix) :]
++        return path
++
++    def rewrite_search_paths(paths: str) -> str:
++        return ",".join(rewrite_path(path) for path in paths.split(","))
++
++    # nvcc derives its implicit search paths from its own executable path.
++    rewritten = [rewrite_path(command[0])]
++    for previous, argument in pairwise(command):
++        if previous in ("-L", "--library-path"):
++            argument = rewrite_search_paths(argument)
++        elif argument.startswith(("-L=", "--library-path=")):
++            option, paths = argument.split("=", 1)
++            argument = option + "=" + rewrite_search_paths(paths)
++        elif argument.startswith("-L"):
++            argument = "-L" + rewrite_search_paths(argument[2:])
++        elif argument.startswith(("-ccbin=", "--compiler-bindir=")):
++            option, path = argument.split("=", 1)
++            argument = option + "=" + rewrite_path(path)
++        else:
++            argument = rewrite_path(argument)
++        rewritten.append(argument)
++    return rewritten
++
++
++if __name__ == "__main__":
++    command = sys.argv[2:]
++    if "-dlink" in command or "--device-link" in command:
++        command = relative_command(command, sys.argv[1])
++    os.execvp(command[0], command)
+diff --git a/tests/cuda_execution/test_cuda_device_link.py b/tests/cuda_execution/test_cuda_device_link.py
+new file mode 100644
+index 000000000..760d2ecaa
+--- /dev/null
++++ b/tests/cuda_execution/test_cuda_device_link.py
+@@ -0,0 +1,44 @@
++# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
++# SPDX-License-Identifier: Apache-2.0
++
++import pytest
++from cuda_device_link import relative_command
++
++
++def test_device_link_preserves_symlink_lookup(tmp_path, monkeypatch):
++    stage = tmp_path / "stage"
++    stage.mkdir()
++    leaf = tmp_path / "vendor" / "leaf"
++    leaf.mkdir(parents=True)
++    library_dir = leaf.parent / "lib"
++    library_dir.mkdir()
++    (stage / "link").symlink_to(leaf, target_is_directory=True)
++    original = stage / "link" / ".." / "lib"
++    monkeypatch.chdir(tmp_path)
++
++    rewritten = relative_command(["nvcc", "-dlink", "-L" + str(original)], str(stage))
++    assert rewritten == ["nvcc", "-dlink", "-Lstage/link/../lib"]
++    assert (tmp_path / rewritten[-1][2:]).resolve() == library_dir
++
++
++@pytest.mark.parametrize(
++    "option, separate",
++    [
++        ("-L", False),
++        ("-L=", False),
++        ("--library-path=", False),
++        ("-L", True),
++        ("--library-path", True),
++    ],
++)
++def test_device_link_preserves_each_search_path(option, separate, tmp_path, monkeypatch):
++    stage = tmp_path / "stage with spaces"
++    paths = f"{stage},{stage}/lib,foo/../../bar,{tmp_path}/stage-extra/lib"
++    monkeypatch.chdir(tmp_path)
++    arguments = [option, paths] if separate else [option + paths]
++    command = ["nvcc", "-dlink", *arguments]
++
++    rewritten = relative_command(command, str(stage))
++    expected_paths = f"{stage.name},{stage.name}/lib,foo/../../bar,{tmp_path}/stage-extra/lib"
++    expected_args = [option, expected_paths] if separate else [option + expected_paths]
++    assert rewritten == ["nvcc", "-dlink", *expected_args]

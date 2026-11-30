@@ -1,4 +1,6 @@
+From e9c21f6b6d706c5ced05fba031e484b943276f75 Mon Sep 17 00:00:00 2001
 From: Ilies CHERGUI <ichergui@nvidia.com>
+Date: Mon, 31 Aug 2026 13:46:14 -0700
 Subject: [PATCH] benchmark: Install the python_payload_conversion modules
 
 BENCHMARK_PYTHON_PAYLOAD_CONVERSION imports the generated vector_record
@@ -9,7 +11,7 @@ holoscan-benchmarks component.
 
 Upstream-Status: Pending
 Signed-off-by: Ilies CHERGUI <ichergui@nvidia.com>
----
+
 diff --git a/benchmark/python_payload_conversion/CMakeLists.txt b/benchmark/python_payload_conversion/CMakeLists.txt
 index 234de4cfc..925e5d951 100644
 --- a/benchmark/python_payload_conversion/CMakeLists.txt

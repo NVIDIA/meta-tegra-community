@@ -14,22 +14,23 @@ SRC_URI = " \
     file://0007-benchmark-Install-the-python_payload_conversion-modules.patch \
     file://0008-tests-Allow-installing-the-C-ctest-entries-programs.patch \
     file://0009-python-Build-the-testing-module-with-NOSTRIP.patch \
-    file://0010-test-python-resolve-the-HoloMQ-probe-s-pinned-device.patch \
-    file://0011-runtime-fall-back-when-a-causal-successor-defers.patch \
+    file://0010-cmake-use-CUDA-toolkit-CCCL-3.2-for-OE.patch \
+    file://0011-tests-Use-installed-inference-fixtures.patch \
+    file://0012-tests-Keep-build-paths-out-of-CUDA-test-cubins.patch \
     file://oe-providers.cmake \
     file://gen-ctest-manifest.py \
     file://ctest-replay.py \
     file://run-ptest \
 "
-SRCREV = "358c772f2d2e88d117651a961d6f6bf9b650cf8d"
+SRCREV = "cc48b74fbe765657e18209c995e5eb2396f91177"
 
 COMPATIBLE_MACHINE = "(cuda)"
 
 inherit pkgconfig cmake cuda python3targetconfig ptest
 
 DEPENDS += " \
-    cpm-cmake cuda-cccl cuda-nvtx dlpack flatbuffers flatbuffers-native fmt \
-    iceoryx2-cxx magic-enum matx rapids-cmake spdlog tl-expected yaml-cpp \
+    cpm-cmake cuda-cccl cuda-nvml cuda-nvtx dlpack flatbuffers flatbuffers-native \
+    fmt iceoryx2-cxx magic-enum matx rapids-cmake spdlog tl-expected yaml-cpp \
     yyjson \
 "
 DEPENDS += "${@bb.utils.contains('DISTRO_FEATURES', 'ptest', 'googletest reflect-cpp', '', d)}"
@@ -61,7 +62,6 @@ PYTHON_SITEPACKAGES_DIR_NATIVE = "${STAGING_LIBDIR_NATIVE}/python${PYTHON_BASEVE
 NANOBIND_CMAKE_DIR = "${PYTHON_SITEPACKAGES_DIR_NATIVE}/nanobind/cmake"
 HOLOSCAN_PYTHON_CMAKE = " \
     -DHOLOSCAN_BUILD_PYTHON=ON \
-    -DPython3_EXECUTABLE=${PYTHON} \
     -DPython_EXECUTABLE=${PYTHON} \
     -Dnanobind_ROOT=${NANOBIND_CMAKE_DIR} \
 "
@@ -69,6 +69,7 @@ PACKAGECONFIG[python] = "${HOLOSCAN_PYTHON_CMAKE},\
 -DHOLOSCAN_BUILD_PYTHON=OFF,python3-nanobind-native"
 
 EXTRA_OECMAKE = " \
+    -DPython3_EXECUTABLE=${PYTHON} \
     -DHOLOSCAN_INSTALL_EXAMPLE_SOURCE=OFF \
     -DHOLOSCAN_INSTALL_BENCHMARK_SOURCE=OFF \
     -DHOLOSCAN_DOWNLOAD_DATASETS=OFF \
@@ -95,6 +96,16 @@ EXTRA_OECMAKE += " \
     -DHOLOSCAN_INSTALL_TESTS_DIR=${@os.path.relpath(d.getVar('PTEST_PATH'), d.getVar('prefix'))} \
 "
 
+# Benchmark and ptest fixtures live under their installed package paths.
+EXTRA_OECMAKE += "${@bb.utils.contains('PACKAGECONFIG', 'benchmarks inference', \
+    '-DHOLOSCAN_INFERENCE_BENCHMARK_MODEL_DIR=${datadir}/benchmark/inference/test_models', '', d)}"
+HOLOSCAN_PTEST_CMAKE = " \
+    -DHOLOSCAN_CUDA_TEST_DEVICE_LINK_PATH_PREFIX=${WORKDIR} \
+    ${@bb.utils.contains('PACKAGECONFIG', 'inference', \
+        '-DHOLOSCAN_INFERENCE_EXAMPLE_CONFIG_DIR=${PTEST_PATH}/modules/inference/examples/configs', '', d)} \
+"
+EXTRA_OECMAKE += "${@bb.utils.contains('DISTRO_FEATURES', 'ptest', d.getVar('HOLOSCAN_PTEST_CMAKE'), '', d)}"
+
 CPM_CACHE_DIR = "${WORKDIR}/cpm-cache"
 EXTRA_OECMAKE += " \
     -DFETCHCONTENT_SOURCE_DIR_RAPIDS-CMAKE=${RECIPE_SYSROOT}/opt/nvidia/rapids-cmake \
@@ -105,6 +116,8 @@ EXTRA_OECMAKE += " \
 
 EXTRA_OECMAKE += " \
     -DCCCL_DIR=${RECIPE_SYSROOT}${prefix}/local/cuda-${CUDA_VERSION}/lib/cmake/cccl \
+    -DHOLOMQ_ICEORYX2_PREFIX=${RECIPE_SYSROOT}${prefix} \
+    -DCMAKE_REQUIRE_FIND_PACKAGE_iceoryx2-cxx=ON \
 "
 
 EXTRA_OECMAKE += " \
@@ -136,6 +149,8 @@ def holoscan_install_components(d):
     testing = "testing" in enabled
 
     components = ["holoscan-core", "holoscan-sensor-io", "holoscan-holomq"]
+    # Packaged runtime benchmarks and ptests link these native adapters.
+    components += ["holoscan-essential", "holoscan-rdma-readiness"]
     components += ["holoscan-%s" % m for m in modules]
     if testing:
         components += ["holoscan-testing"]
@@ -325,8 +340,12 @@ do_install_ptest() {
         grep -v '^include(' ${B}/$ctestfile >$mirror/$ctestfile
     done
     ctest --test-dir $mirror --show-only=json-v1 >${WORKDIR}/all-tests.json
+    set --
+    if ${@bb.utils.contains('PACKAGECONFIG', 'python', 'true', 'false', d)}; then
+        set -- --unreplayable "INSTALLED_CONSUMERS.readiness_nanobind_discovery=configures SDK source-tree readiness examples with nanobind, Python development files and a C++ toolchain"
+    fi
     ${PYTHON} ${UNPACKDIR}/gen-ctest-manifest.py \
-        --tests ${WORKDIR}/all-tests.json $manifests --alias $mirror=${B} \
+        --tests ${WORKDIR}/all-tests.json $manifests --alias $mirror=${B} "$@" \
         --unreplayable "INSTALLED_CONSUMERS.external_expected=configures and builds the expected_installed_consumer project with CMake, which needs its sources, a compiler and a build tool" \
         --unreplayable "INSTALLED_CONSUMERS.dependency_layout=configures the flatbuffers_predeclared_provider project with CMake, which needs its sources, a compiler and a build tool" \
         --unreplayable "INSTALLED_CONSUMERS.preparation_contract=configures consumer projects with CMake's Unix Makefiles generator, which needs make and a compiler" \
@@ -447,7 +466,7 @@ holoscan_python_ptest() {
         --output ${D}${PTEST_PATH}/python.manifest.json
 }
 
-# libiceoryx2_ffi_c.so has no SONAME, so shlib scanning misses it.
+# Keep the explicit HoloMQ runtime provider dependency for package installation.
 RDEPENDS:${PN} += "iceoryx2-c"
 # python3-core and python3-json for ctest-replay.py; iceoryx2-c for the HoloMQ suites;
 # cmake for the ctest entries that run a cmake -P driver or cmake -E env.

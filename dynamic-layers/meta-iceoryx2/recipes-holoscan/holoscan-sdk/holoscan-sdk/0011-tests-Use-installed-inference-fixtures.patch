@@ -1,0 +1,65 @@
+From 199b24b508a77cbcda5fda208fc637d66f638911 Mon Sep 17 00:00:00 2001
+From: JC Fillion-Robin <jcfr@nvidia.com>
+Date: Thu, 3 Dec 2026 09:40:06 -0500
+Subject: [PATCH] tests: allow installed inference fixtures
+
+Allow the inference dispatch benchmark and inference tests to select
+installed fixture paths. Stage the ONNX identity model and the two YAML
+configuration files that the installed executables read.
+
+Upstream-Status: Inappropriate [OE-specific]
+Signed-off-by: JC Fillion-Robin <jcfr@nvidia.com>
+
+diff --git a/benchmark/inference/CMakeLists.txt b/benchmark/inference/CMakeLists.txt
+index 309e6cb8b..5afcbaf2b 100644
+--- a/benchmark/inference/CMakeLists.txt
++++ b/benchmark/inference/CMakeLists.txt
+@@ -40,8 +40,15 @@ file(COPY
+     "${_inference_benchmark_source_root}/modules/inference/tests/test_models"
+     DESTINATION "${CMAKE_CURRENT_BINARY_DIR}"
+ )
++set(HOLOSCAN_INFERENCE_BENCHMARK_MODEL_DIR "${_inference_benchmark_models_dst}"
++    CACHE PATH "Default model directory for the inference dispatch benchmark")
+ target_compile_definitions(inference_dispatch_benchmark PRIVATE
+-    HOLOSCAN_INFERENCE_BENCHMARK_MODEL_DIR="${_inference_benchmark_models_dst}"
++    HOLOSCAN_INFERENCE_BENCHMARK_MODEL_DIR="${HOLOSCAN_INFERENCE_BENCHMARK_MODEL_DIR}"
++)
++install(FILES
++    "${_inference_benchmark_source_root}/modules/inference/tests/test_models/identity_model.onnx"
++    DESTINATION "${CMAKE_INSTALL_DATADIR}/benchmark/inference/test_models"
++    COMPONENT holoscan-benchmarks
+ )
+ 
+ add_dependencies(holoscan-benchmark-targets inference_dispatch_benchmark)
+diff --git a/modules/inference/tests/CMakeLists.txt b/modules/inference/tests/CMakeLists.txt
+index 030406e29..94049e3b8 100644
+--- a/modules/inference/tests/CMakeLists.txt
++++ b/modules/inference/tests/CMakeLists.txt
+@@ -50,8 +50,11 @@ add_executable(HOLOINFER_TEST
+   inference/test_core.hpp
+   inference/test_infer_settings.hpp
+ )
++set(_inference_example_configs_source "${CMAKE_CURRENT_SOURCE_DIR}/../examples/configs")
++set(HOLOSCAN_INFERENCE_EXAMPLE_CONFIG_DIR "${_inference_example_configs_source}"
++  CACHE PATH "Example configuration directory for inference tests")
+ target_compile_definitions(HOLOINFER_TEST PRIVATE
+-  HOLOSCAN_INFERENCE_EXAMPLE_CONFIG_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../examples/configs"
++  HOLOSCAN_INFERENCE_EXAMPLE_CONFIG_DIR="${HOLOSCAN_INFERENCE_EXAMPLE_CONFIG_DIR}"
+ )
+ inference_configure_test_clang_tidy(HOLOINFER_TEST)
+ if(COMMAND holoscan_apply_test_optimization)
+@@ -170,5 +173,11 @@ if(COMMAND holoscan_install_test_targets)
+             COMPONENT holoscan-tests
+             DESTINATION "${HOLOSCAN_INSTALL_TESTS_DIR}/modules/inference/tests"
+         )
++        install(FILES
++            "${_inference_example_configs_source}/06_multi_model_concurrent_isolated.yaml"
++            "${_inference_example_configs_source}/08_dynamic_shape_concurrent_isolated.yaml"
++            DESTINATION "${HOLOSCAN_INSTALL_TESTS_DIR}/modules/inference/examples/configs"
++            COMPONENT holoscan-tests
++        )
+     endif()
+ endif()
+-- 
+2.50.1 (Apple Git-155)
+

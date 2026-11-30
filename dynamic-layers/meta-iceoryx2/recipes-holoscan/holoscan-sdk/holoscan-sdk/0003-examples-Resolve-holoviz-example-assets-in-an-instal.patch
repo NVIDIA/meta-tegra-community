@@ -1,4 +1,6 @@
+From 29a310b24e1c44e016383f941753a41e056c3ca6 Mon Sep 17 00:00:00 2001
 From: Ilies CHERGUI <ichergui@nvidia.com>
+Date: Mon, 31 Aug 2026 13:46:14 -0700
 Subject: [PATCH] examples: Resolve holoviz example assets in an installed tree
 
 holoviz_textured_quad and holoviz_cuda_interop_benchmark cannot find nv_logo.png
@@ -18,7 +20,7 @@ or the installed example directory", of which only the first was ever written.
 
 Upstream-Status: Pending
 Signed-off-by: Ilies CHERGUI <ichergui@nvidia.com>
----
+
 diff --git a/modules/visualization/examples/core/example_utils.hpp b/modules/visualization/examples/core/example_utils.hpp
 index 9c465d837..3e098cd09 100644
 --- a/modules/visualization/examples/core/example_utils.hpp
