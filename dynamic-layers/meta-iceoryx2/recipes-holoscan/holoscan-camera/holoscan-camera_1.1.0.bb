@@ -8,7 +8,7 @@ SRC_URI = " \
     file://0001-Updates-for-OE-cross-builds.patch \
     file://run-ptest \
 "
-SRCREV = "a08c18fe7a46e97f636386b7a6cd298f252c6b8f"
+SRCREV = "54fcf55d43bb357415776e18512c8ee543886fc4"
 
 COMPATIBLE_MACHINE = "(tegra)"
 

@@ -1,4 +1,4 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From 5778b00cdac441b9071c632830ce0936caaf1893 Mon Sep 17 00:00:00 2001
 From: Ilies CHERGUI <ichergui@nvidia.com>
 Date: Thu, 15 Oct 2026 09:39:31 -0700
 Subject: [PATCH] Updates for OE cross builds
@@ -24,19 +24,14 @@ The SIPL header directories are exported only when they exist and are not a
 compiler default directory: with the headers in the sysroot's /usr/include,
 the export handed every consumer this build's sysroot path.
 
+Refresh source contexts for Camera 1.1 and install the new SIPL
+platform/configuration and operator-catalog suites with the existing tests.
+
 Upstream-Status: Pending
 Signed-off-by: Ilies CHERGUI <ichergui@nvidia.com>
----
- CMakeLists.txt                                | 18 +++++++++++++
- .../argus_capture_op/tests/CMakeLists.txt     |  1 +
- operators/sipl_capture_op/CMakeLists.txt      | 25 ++++++++++++++-----
- .../sipl_capture_op/tests/CMakeLists.txt      |  2 ++
- .../v4l2_capture_op/tests/CMakeLists.txt      |  2 ++
- pkg/holoscan-camera/CMakeLists.txt            |  2 +-
- 6 files changed, 43 insertions(+), 7 deletions(-)
 
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index 2e1c928..04fd3a0 100644
+index b80d1348a..48236585e 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
 @@ -49,6 +49,19 @@ option(HOLOSCAN_CAMERA_BUILD_DEB
@@ -59,32 +54,33 @@ index 2e1c928..04fd3a0 100644
  
  # Apache-2.0 section 4 requires every redistribution to carry the license and notice.
  # A parent project's GNUInstallDirs DOCDIR names the parent (e.g. share/doc/holoscan);
-@@ -191,6 +204,11 @@ if(HOLOSCAN_CAMERA_BUILD_PYTHON)
+@@ -195,6 +208,11 @@ if(HOLOSCAN_CAMERA_BUILD_PYTHON)
      add_subdirectory(python)
  endif()
  
-+# A distribution installs to its own prefix, which PKG_holoscan_camera would force to /usr.
++# Install the standalone CMake package at the distribution's selected prefix.
 +if(HOLOSCAN_CAMERA_INSTALL_PACKAGE_CONFIG AND NOT PKG_holoscan_camera)
 +    add_subdirectory(pkg/holoscan-camera)
 +endif()
 +
- if(HOLOSCAN_CAMERA_BUILD_TESTING AND PKG_holoscan_camera)
+ if(HOLOSCAN_CAMERA_BUILD_TESTING)
      add_subdirectory(tests)
  endif()
 diff --git a/operators/argus_capture_op/tests/CMakeLists.txt b/operators/argus_capture_op/tests/CMakeLists.txt
-index d54409d..a3590f1 100644
+index 1ba27354a..f0aedfe2b 100644
 --- a/operators/argus_capture_op/tests/CMakeLists.txt
 +++ b/operators/argus_capture_op/tests/CMakeLists.txt
-@@ -11,3 +11,4 @@ if(HOLOSCAN_CAMERA_RUN_ARGUS_TESTS)
+@@ -11,3 +11,5 @@ if(HOLOSCAN_CAMERA_RUN_ARGUS_TESTS)
      gtest_discover_tests(test_argus_capture_op DISCOVERY_MODE PRE_TEST
-         PROPERTIES LABELS "unit;argus" TIMEOUT 15)
+         PROPERTIES LABELS "camera;argus;unit" TIMEOUT 15)
  endif()
++
 +holoscan_camera_install_tests(test_argus_capture_op)
 diff --git a/operators/sipl_capture_op/CMakeLists.txt b/operators/sipl_capture_op/CMakeLists.txt
-index d800e6e..fe5b1b4 100644
+index 5579ffbc5..2a3e289c9 100644
 --- a/operators/sipl_capture_op/CMakeLists.txt
 +++ b/operators/sipl_capture_op/CMakeLists.txt
-@@ -68,8 +68,16 @@ find_library(NVSIPL_LIB nvsipl
+@@ -73,8 +73,16 @@ find_library(NVSIPL_LIB nvsipl
  find_library(NVSIPL_QUERY_LIB nvsipl_query
      HINTS /usr/lib/aarch64-linux-gnu/nvidia /usr/lib/aarch64-linux-gnu)
  
@@ -102,7 +98,7 @@ index d800e6e..fe5b1b4 100644
          "libnvsipl.so / libnvsipl_query.so not found — "
          "building with --allow-shlib-undefined. "
          "Mount the L4T BSP at /usr/lib/aarch64-linux-gnu/nvidia for runtime.")
-@@ -87,10 +95,15 @@ if(DEFINED NVSIPL_API_MAJOR_VERSION)
+@@ -92,10 +100,15 @@ if(DEFINED NVSIPL_API_MAJOR_VERSION)
  endif()
  # PUBLIC: sipl_capture_service.hpp is a public header that directly includes SIPL/NvSci
  # headers, so every consumer needs these paths on its include search list.
@@ -122,7 +118,7 @@ index d800e6e..fe5b1b4 100644
  
  # The R38.5 and R39.2 SIPL archives both place query headers here.
  if(EXISTS "${NVSIPL_INCLUDE_DIR}/query/include/NvSIPLCameraQuery.hpp")
-@@ -104,7 +117,7 @@ find_library(NVSCISYNC_LIB nvscisync
+@@ -109,7 +122,7 @@ find_library(NVSCISYNC_LIB nvscisync
      HINTS /usr/lib/aarch64-linux-gnu/nvidia /usr/lib/aarch64-linux-gnu)
  
  if(NOT NVSCIBUF_LIB OR NOT NVSCISYNC_LIB)
@@ -132,27 +128,28 @@ index d800e6e..fe5b1b4 100644
          "building with --allow-shlib-undefined.")
  endif()
 diff --git a/operators/sipl_capture_op/tests/CMakeLists.txt b/operators/sipl_capture_op/tests/CMakeLists.txt
-index 8103c1a..50e9d2b 100644
+index 020a2153e..3d6e3bd45 100644
 --- a/operators/sipl_capture_op/tests/CMakeLists.txt
 +++ b/operators/sipl_capture_op/tests/CMakeLists.txt
-@@ -82,3 +82,5 @@ set_target_properties(sipl_capture_op_hardware_test PROPERTIES
+@@ -97,3 +97,6 @@ set_target_properties(sipl_capture_op_hardware_test PROPERTIES
  gtest_discover_tests(sipl_capture_op_hardware_test
-     PROPERTIES LABELS "hardware"
+     PROPERTIES LABELS "camera;sipl;hardware"
      DISCOVERY_MODE PRE_TEST)
 +
-+holoscan_camera_install_tests(sipl_capture_op_test sipl_capture_op_hardware_test)
++holoscan_camera_install_tests(sipl_capture_op_test sipl_platform_config_test sipl_operator_catalog_test
++    sipl_capture_op_hardware_test)
 diff --git a/operators/v4l2_capture_op/tests/CMakeLists.txt b/operators/v4l2_capture_op/tests/CMakeLists.txt
-index 3c8c8a8..f8dd905 100644
+index 5c02f78a6..5df2a084b 100644
 --- a/operators/v4l2_capture_op/tests/CMakeLists.txt
 +++ b/operators/v4l2_capture_op/tests/CMakeLists.txt
 @@ -25,3 +25,5 @@ include(GoogleTest)
  gtest_discover_tests(test_v4l2_capture_op
      DISCOVERY_MODE PRE_TEST
-     PROPERTIES LABELS "unit")
+     PROPERTIES LABELS "camera;v4l2;unit")
 +
 +holoscan_camera_install_tests(test_v4l2_capture_op)
 diff --git a/pkg/holoscan-camera/CMakeLists.txt b/pkg/holoscan-camera/CMakeLists.txt
-index 5dc86ce..f53a8e2 100644
+index cbf646093..9ab98b566 100644
 --- a/pkg/holoscan-camera/CMakeLists.txt
 +++ b/pkg/holoscan-camera/CMakeLists.txt
 @@ -6,7 +6,7 @@
