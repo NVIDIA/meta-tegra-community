@@ -9,22 +9,21 @@ SRC_URI = " \
     file://0002-python-Make-the-binding-build-work-when-cross-compili.patch \
     file://0003-python-Let-the-packager-choose-where-the-module-is-in.patch \
     file://0004-tests-Skip-the-CUDA-architecture-policy-test-when-cro.patch \
-    file://0005-python-Include-tensor-strides-in-the-Python-tensor-ca.patch \
     file://0006-Reject-zero-width-or-height-in-resize-instead-of-laun.patch \
     file://0007-python-Return-the-stream-from-Stream.__enter__.patch \
     file://0008-tests-Give-the-hue-channel-its-own-tolerance.patch \
-    file://0009-python-Accept-pybind11-3.1.patch \
     file://run-ptest \
 "
-SRCREV = "b051f32d3e17669c456d588103f820e78af35832"
+SRCREV = "3c06df7feb75510c3e4a80dfd6da30b8fbed0dd6"
 
 COMPATIBLE_MACHINE = "(cuda)"
 
 inherit cmake cuda python3-dir python3targetconfig ptest
 
-DEPENDS += "cuda-nvtx cuda-culibos python3-pybind11 dlpack"
+DEPENDS += "cuda-nvtx cuda-culibos python3-nanobind dlpack"
 DEPENDS += "${@bb.utils.contains('PTEST_ENABLED', '1', 'googletest openssl zlib', '', d)}"
 
+# Use the complete nanobind CMake package staged with its Python module.
 EXTRA_OECMAKE += " \
     -DCMAKE_BUILD_TYPE=Release \
     -DBUILD_LIB=ON \
@@ -36,9 +35,11 @@ EXTRA_OECMAKE += " \
     -DPYTHON_EXECUTABLE=${PYTHON} \
     -DPython_EXECUTABLE=${PYTHON} \
     -DPython_INCLUDE_DIR=${STAGING_INCDIR}/python${PYTHON_BASEVERSION} \
+    -Dnanobind_DIR:PATH=${STAGING_DIR_HOST}${PYTHON_SITEPACKAGES_DIR}/nanobind/cmake \
     -DCVCUDA_PYTHON_INSTALL_DIR=${PYTHON_SITEPACKAGES_DIR} \
     -DCMAKE_INSTALL_RPATH=${prefix}/local/cuda-${CUDA_VERSION}/${baselib} \
     -DBUILD_PYTHON_WHEEL=OFF \
+    -DCVCUDA_BUILD_JOBS=${@oe.utils.parallel_make(d)} \
     -DBUILD_BENCH=OFF \
     -DBUILD_SAMPLES=OFF \
     -DBUILD_DOCS=OFF \

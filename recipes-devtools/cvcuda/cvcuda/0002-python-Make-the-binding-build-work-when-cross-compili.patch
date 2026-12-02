@@ -1,64 +1,46 @@
+From f05adb87fd1fadba783978e64c5ed5b1756d4286 Mon Sep 17 00:00:00 2001
+From: Ilies CHERGUI <ichergui@nvidia.com>
+Date: Thu, 27 Aug 2026 16:09:19 -0700
 Subject: [PATCH] python: make the binding build work when cross compiling
 
-The Python bindings assume in three places that the interpreter being built
-against is the one running the build, which is never true when cross compiling.
+The Python binding is configured as a nested ExternalProject. Forward the
+cross toolchain, host-runnable Python interpreter and target Python headers.
+Only override the module suffix when explicitly supplied, so FindPython can
+derive the target ABI suffix otherwise.
 
-python/CMakeLists.txt located pybind11 by running the target interpreter and
-asking it for its cmake dir. A cross build cannot run that interpreter, and the
-pybind11 that matters lives in the target sysroot where no host interpreter
-could report it. Ask find_package first and fall back to the interpreter only
-when the CMake search path has nothing, so the existing pip-installed flow keeps
-working unchanged.
+CV-CUDA 0.19 uses nanobind instead of pybind11 and force-selects its Python
+interpreter. Preserve the packager's interpreter and find the target nanobind
+CMake package in the sysroot; keep interpreter-based package discovery as a
+native-build fallback only.
 
-BuildPython.cmake configures each binding as an ExternalProject without
-forwarding CMAKE_TOOLCHAIN_FILE. The sub-build therefore took the cross compiler
-from the CMAKE_CXX_COMPILER it does forward while keeping the host's sysroot and
-find-root configuration, so it compiled against the build machine's Python
-headers. Forward the toolchain, and ask pybind11 for FindPython rather than its
-legacy path, which reports whichever interpreter it happens to run instead of
-honouring the sysroot.
-
-Forwarding PYTHON_MODULE_EXTENSION unconditionally also replaced the suffix
-FindPython derives with an empty string whenever the caller had not set one,
-leaving a bare "_cvcuda" with no extension that Python cannot import. Only pass
-it on when it actually holds a value.
+Forward a packager-supplied nanobind_DIR to the nested build. Yocto's
+versioned config in the staged Python package supplies its source and
+headers and satisfies CV-CUDA's versioned find_package check.
 
 Upstream-Status: Pending
 Signed-off-by: Ilies CHERGUI <ichergui@nvidia.com>
+Signed-off-by: JC Fillion-Robin <jcfr@nvidia.com>
 
 diff --git a/cmake/BuildPython.cmake b/cmake/BuildPython.cmake
-index 98f8d07..65c81c6 100644
+index 0fdbba9a7..40afdec6c 100644
 --- a/cmake/BuildPython.cmake
 +++ b/cmake/BuildPython.cmake
-@@ -43,14 +43,30 @@ list(APPEND PYPROJ_COMMON_ARGS
-     -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}
- )
- 
--# It needs to overwrite the PYTHON_MODULE_EXTENSION to generate
--# python module name with correct name when cross compiling
--# example: set(PYTHON_MODULE_EXTENSION .cpython-py38-aarch64-linux-gnu.so)
-+# The binding is a separate CMake project, so anything the outer build worked
-+# out about the target has to be handed to it explicitly.
+@@ -55,10 +55,20 @@ endforeach()
+ # python module name with correct name when cross compiling
+ # example: set(PYTHON_MODULE_EXTENSION .cpython-py38-aarch64-linux-gnu.so)
  if (CMAKE_CROSSCOMPILING)
-+    # Without the toolchain file the sub-build believes it is native: it takes the
-+    # cross compiler from the CMAKE_CXX_COMPILER above but keeps the host's sysroot
-+    # and find-root settings, so its lookups resolve against the build machine
-+    # while it emits target objects. pybind11's legacy path compounds that by
-+    # reporting whichever interpreter it happens to run, so ask for FindPython and
-+    # tell it which interpreter and headers to use.
++    # The Python binding is an ExternalProject: pass the target toolchain and
++    # host-runnable interpreter instead of re-discovering a target executable.
      list(APPEND PYPROJ_COMMON_ARGS
 +        -DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE}
          -DCUDAToolkit_ROOT=${CUDAToolkit_ROOT}
 -        -DPYTHON_MODULE_EXTENSION=${PYTHON_MODULE_EXTENSION}
-+        -DPYBIND11_FINDPYTHON=ON
 +        -DPython_EXECUTABLE=${Python_EXECUTABLE}
 +        -DPython_INCLUDE_DIR=${Python_INCLUDE_DIR}
      )
-+
-+    # Override the module suffix only when one was actually supplied. Forwarding
-+    # it unconditionally replaces the suffix FindPython derives with an empty
-+    # string, which produces a bare "_cvcuda" that Python cannot import.
-+    # example: set(PYTHON_MODULE_EXTENSION .cpython-py38-aarch64-linux-gnu.so)
++    if(nanobind_DIR)
++        list(APPEND PYPROJ_COMMON_ARGS "-Dnanobind_DIR:PATH=${nanobind_DIR}")
++    endif()
 +    if(PYTHON_MODULE_EXTENSION)
 +        list(APPEND PYPROJ_COMMON_ARGS -DPYTHON_MODULE_EXTENSION=${PYTHON_MODULE_EXTENSION})
 +    endif()
@@ -66,39 +48,53 @@ index 98f8d07..65c81c6 100644
  
  # The Python wheels build as concurrent ExternalProjects that each default to a
 diff --git a/python/CMakeLists.txt b/python/CMakeLists.txt
-index 5e2279b..95e91e6 100644
+index b3f795963..6aa35b760 100644
 --- a/python/CMakeLists.txt
 +++ b/python/CMakeLists.txt
-@@ -27,15 +27,23 @@ set(CMAKE_POSITION_INDEPENDENT_CODE true)
+@@ -26,9 +26,13 @@ set_directory_properties(PROPERTIES COMPILE_OPTIONS "${COMPILE_WARNINGS}")
+ set(CMAKE_POSITION_INDEPENDENT_CODE true)
  
  string(REGEX MATCH "^[0-9]+\\.[0-9]+" CVCUDA_PYTHON_VERSION "${PYTHON_VERSION}")
- set(PYBIND11_PYTHON_VERSION ${CVCUDA_PYTHON_VERSION})
+-find_program(CVCUDA_PYTHON_EXECUTABLE NAMES python${PYTHON_VERSION} REQUIRED)
+-set(Python_EXECUTABLE "${CVCUDA_PYTHON_EXECUTABLE}" CACHE FILEPATH
+-    "Exact CV-CUDA Python interpreter" FORCE)
++# A cross-build packager can supply a host-runnable interpreter for the
++# target Python version. Do not overwrite that selection with a sysroot binary.
++if(NOT Python_EXECUTABLE)
++    find_program(CVCUDA_PYTHON_EXECUTABLE NAMES python${PYTHON_VERSION} REQUIRED)
++    set(Python_EXECUTABLE "${CVCUDA_PYTHON_EXECUTABLE}" CACHE FILEPATH
++        "Exact CV-CUDA Python interpreter" FORCE)
++endif()
+ find_package(Python ${CVCUDA_PYTHON_VERSION} EXACT COMPONENTS Interpreter Development.Module REQUIRED)
+ execute_process(COMMAND ${Python_EXECUTABLE} -c "import sys, sysconfig; print(f'{sys.version_info.major}.{sys.version_info.minor}' + ('t' if sysconfig.get_config_var('Py_GIL_DISABLED') else ''))"
+                 OUTPUT_VARIABLE CVCUDA_DETECTED_PYTHON OUTPUT_STRIP_TRAILING_WHITESPACE
+@@ -36,15 +40,20 @@ execute_process(COMMAND ${Python_EXECUTABLE} -c "import sys, sysconfig; print(f'
+ if(NOT CVCUDA_DETECTED_PYTHON STREQUAL PYTHON_VERSION)
+     message(FATAL_ERROR "${Python_EXECUTABLE} is Python ${CVCUDA_DETECTED_PYTHON}, requested ${PYTHON_VERSION}")
+ endif()
 -execute_process(
--    COMMAND python${CVCUDA_PYTHON_VERSION} -m pybind11 --cmakedir
--    OUTPUT_VARIABLE pybind11_DIR
+-    COMMAND ${Python_EXECUTABLE} -m nanobind --cmake_dir
+-    OUTPUT_VARIABLE nanobind_DIR
 -    OUTPUT_STRIP_TRAILING_WHITESPACE
--    RESULT_VARIABLE pybind11_cmakedir_result
+-    RESULT_VARIABLE nanobind_cmakedir_result
 -)
--if(NOT pybind11_cmakedir_result EQUAL 0)
--    message(FATAL_ERROR "Failed to find pybind11 cmake dir for python${CVCUDA_PYTHON_VERSION}. "
--                        "Is pybind11 installed? Try: python${CVCUDA_PYTHON_VERSION} -m pip install pybind11")
-+# Prefer a pybind11 the CMake search path can already see, and only ask the
-+# interpreter where its copy lives when that fails. Asking python for the cmake
-+# dir assumes the interpreter being built against is the one running the build,
-+# which is not true when cross compiling: the target's pybind11 lives in the
-+# sysroot and no host interpreter can report it.
-+find_package(pybind11 QUIET CONFIG)
-+if(NOT pybind11_FOUND)
+-if(NOT nanobind_cmakedir_result EQUAL 0)
+-    message(FATAL_ERROR "Failed to find nanobind cmake dir for ${Python_EXECUTABLE}. "
+-                        "Is nanobind installed? Try: ${Python_EXECUTABLE} -m pip install nanobind")
++# The target nanobind CMake package is staged in the cross sysroot. Native
++# builds retain the interpreter-based fallback for a pip-installed package.
++find_package(nanobind 3.0.1 QUIET CONFIG)
++if(NOT nanobind_FOUND AND NOT CMAKE_CROSSCOMPILING)
 +    execute_process(
-+        COMMAND python${CVCUDA_PYTHON_VERSION} -m pybind11 --cmakedir
-+        OUTPUT_VARIABLE pybind11_DIR
++        COMMAND ${Python_EXECUTABLE} -m nanobind --cmake_dir
++        OUTPUT_VARIABLE nanobind_DIR
 +        OUTPUT_STRIP_TRAILING_WHITESPACE
-+        RESULT_VARIABLE pybind11_cmakedir_result
++        RESULT_VARIABLE nanobind_cmakedir_result
 +    )
-+    if(NOT pybind11_cmakedir_result EQUAL 0)
-+        message(FATAL_ERROR "Failed to find pybind11 cmake dir for python${CVCUDA_PYTHON_VERSION}. "
-+                            "Is pybind11 installed? Try: python${CVCUDA_PYTHON_VERSION} -m pip install pybind11")
++    if(NOT nanobind_cmakedir_result EQUAL 0)
++        message(FATAL_ERROR "Failed to find nanobind cmake dir for ${Python_EXECUTABLE}. "
++                            "Is nanobind installed? Try: ${Python_EXECUTABLE} -m pip install nanobind")
 +    endif()
  endif()
- find_package(pybind11 3.0.3 REQUIRED CONFIG)
+ find_package(nanobind 3.0.1 REQUIRED CONFIG)
  

@@ -1,3 +1,6 @@
+From 06ea53b0a417a6075036ffe2d289a8bd592d1bf1 Mon Sep 17 00:00:00 2001
+From: Ilies CHERGUI <ichergui@nvidia.com>
+Date: Thu, 27 Aug 2026 16:09:19 -0700
 Subject: [PATCH] tests: skip the standalone NVCV tests when cross compiling
 
 The standalone NVCV tests build through ExternalProject_Add, which configures a
@@ -17,9 +20,10 @@ Upstream-Status: Pending
 Signed-off-by: Ilies CHERGUI <ichergui@nvidia.com>
 
 diff --git a/tests/nvcv_types/CMakeLists.txt b/tests/nvcv_types/CMakeLists.txt
+index 1dcfd3eee..0e79da8a2 100644
 --- a/tests/nvcv_types/CMakeLists.txt
 +++ b/tests/nvcv_types/CMakeLists.txt
-@@ -54,7 +54,13 @@ if(BUILD_TESTS_CPP)
+@@ -71,7 +71,13 @@ if(BUILD_TESTS_CPP)
  
      # Skip standalone tests with GCC-10 due to ABI incompatibility with system libgtest
      # These tests use find_package(GTest) which requires system GTest, causing ABI issues with GCC-10

@@ -1,8 +1,8 @@
-From 16ccd1571d99c0823d1f53d2d1dd4275e9811304 Mon Sep 17 00:00:00 2001
+From cd4291f90a8f28bb0c8a636c601401e5358a8056 Mon Sep 17 00:00:00 2001
 From: Ilies CHERGUI <ichergui@nvidia.com>
 Date: Tue, 1 Sep 2026 10:06:15 -0700
-Subject: [PATCH 6/7] Reject zero width or height in resize instead of
- launching an empty grid
+Subject: [PATCH] Reject zero width or height in resize instead of  launching
+ an empty grid
 
 Resize validates its extents from above - against `kIntMax`, and for linear
 interpolation it requires a source of at least 2x2 - but never from below. A
@@ -31,15 +31,12 @@ extent is reported against the call that supplied it.
 
 Upstream-Status: Pending
 Signed-off-by: Ilies CHERGUI <ichergui@nvidia.com>
----
- src/cvcuda/priv/OpResize.cu | 13 +++++++++++++
- 1 file changed, 13 insertions(+)
 
 diff --git a/src/cvcuda/priv/OpResize.cu b/src/cvcuda/priv/OpResize.cu
-index 32d1a165..cc4ac6e6 100644
+index 203e1f92c..4b00200c1 100644
 --- a/src/cvcuda/priv/OpResize.cu
 +++ b/src/cvcuda/priv/OpResize.cu
-@@ -1642,6 +1642,19 @@ void Resize::RunResize(cudaStream_t stream, const nvcv::TensorDataStridedCuda &s
+@@ -3997,6 +3997,19 @@ void Resize::RunResize(cudaStream_t stream, const nvcv::TensorDataStridedCuda &s
      int2 srcSize{(int)srcAccess->numCols(), (int)srcAccess->numRows()};
      int2 dstSize{(int)dstAccess->numCols(), (int)dstAccess->numRows()};
  

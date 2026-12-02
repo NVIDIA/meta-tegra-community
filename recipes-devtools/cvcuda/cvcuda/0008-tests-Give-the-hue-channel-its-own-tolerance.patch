@@ -1,4 +1,6 @@
+From f5ea5e26649ae5ba1f2425704e3d5a52ac078ecf Mon Sep 17 00:00:00 2001
 From: Ilies CHERGUI <ichergui@nvidia.com>
+Date: Thu, 27 Aug 2026 16:09:19 -0700
 Subject: [PATCH] tests: Give the hue channel its own tolerance
 
 The HSV comparison applies one maxDiff to all three channels. That works for
@@ -23,9 +25,33 @@ this.
 
 Upstream-Status: Pending
 Signed-off-by: Ilies CHERGUI <ichergui@nvidia.com>
----
+
+diff --git a/tests/cvcuda/system/TestOpCvtColor.cpp b/tests/cvcuda/system/TestOpCvtColor.cpp
+index 8d138fd70..a6167dbfc 100644
+--- a/tests/cvcuda/system/TestOpCvtColor.cpp
++++ b/tests/cvcuda/system/TestOpCvtColor.cpp
+@@ -569,12 +569,17 @@ static void verifyOutput(nvcv::Tensor srcTensor, nvcv::ImageFormat srcFrmt,
+         {
+             const bool full = (code == NVCV_COLOR_BGR2HSV_FULL || code == NVCV_COLOR_RGB2HSV_FULL);
+             double     range = 360.0;
++            // maxDiff is sized for saturation and value, which are in [0, 1] here, so
++            // scale it to the hue range. Integer HSV holds every channel in the same
++            // units, where maxDiff is already one quantization step.
++            double hueDiff = maxDiff * range;
+             if constexpr (sizeof(T) == 1)
+             {
+-                range = full ? 256.0 : 180.0;
++                range   = full ? 256.0 : 180.0;
++                hueDiff = maxDiff;
+             }
+ 
+-            EXPECT_NEAR_HSV_VEC_CNT(refVec, dstVec, range, maxDiff, maxErrCnt, success);
++            EXPECT_NEAR_HSV_VEC_CNT(refVec, dstVec, range, hueDiff, maxDiff, maxErrCnt, success);
+         }
+         else
+             EXPECT_NEAR_VEC_CNT(refVec, dstVec, maxDiff, maxErrCnt, success);
 diff --git a/tests/cvcuda/system/TestUtils.hpp b/tests/cvcuda/system/TestUtils.hpp
-index 3886504..ec95805 100644
+index 388650471..ec95805aa 100644
 --- a/tests/cvcuda/system/TestUtils.hpp
 +++ b/tests/cvcuda/system/TestUtils.hpp
 @@ -144,8 +144,10 @@ inline void generateAllHSV(std::vector<T> &dst, unsigned int wdth, unsigned int
@@ -77,27 +103,3 @@ index 3886504..ec95805 100644
      while (false)
  
  //--------------------------------------------------------------------------------------------------------------------//
-diff --git a/tests/cvcuda/system/TestOpCvtColor.cpp b/tests/cvcuda/system/TestOpCvtColor.cpp
-index 653b294..29fbcc0 100644
---- a/tests/cvcuda/system/TestOpCvtColor.cpp
-+++ b/tests/cvcuda/system/TestOpCvtColor.cpp
-@@ -461,12 +461,17 @@ static void verifyOutput(nvcv::Tensor srcTensor, nvcv::ImageFormat srcFrmt,
-         {
-             const bool full = (code == NVCV_COLOR_BGR2HSV_FULL || code == NVCV_COLOR_RGB2HSV_FULL);
-             double     range = 360.0;
-+            // maxDiff is sized for saturation and value, which are in [0, 1] here, so
-+            // scale it to the hue range. Integer HSV holds every channel in the same
-+            // units, where maxDiff is already one quantization step.
-+            double hueDiff = maxDiff * range;
-             if constexpr (sizeof(T) == 1)
-             {
--                range = full ? 256.0 : 180.0;
-+                range   = full ? 256.0 : 180.0;
-+                hueDiff = maxDiff;
-             }
- 
--            EXPECT_NEAR_HSV_VEC_CNT(refVec, dstVec, range, maxDiff, maxErrCnt, success);
-+            EXPECT_NEAR_HSV_VEC_CNT(refVec, dstVec, range, hueDiff, maxDiff, maxErrCnt, success);
-         }
-         else
-             EXPECT_NEAR_VEC_CNT(refVec, dstVec, maxDiff, maxErrCnt, success);
