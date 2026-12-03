@@ -1,0 +1,6 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+cd "$(dirname "$(readlink -f "$0")")" || exit 1
+export LD_LIBRARY_PATH="$PWD/lib:@ISAAC_LIBDIR@${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export CPM_CMAKE_FILE="@CPM_CMAKE_FILE@"
+exec python3 ./ctest-replay.py tests.manifest.json --prefix isaac-os: --kill-after 30

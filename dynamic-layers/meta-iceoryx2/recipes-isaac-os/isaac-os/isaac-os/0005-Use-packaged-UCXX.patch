@@ -1,0 +1,61 @@
+Subject: [PATCH] ucxx_ops: use the packaged UCXX target
+
+The /opt/ucx_prebundle layout belongs to the native Docker image and is not
+available in a cross sysroot. Use UCXX's exported target and the UCX utility
+library referenced directly by its public headers.
+
+Upstream-Status: Inappropriate [OE-specific]
+
+diff --git a/operators/ucxx_ops/CMakeLists.txt b/operators/ucxx_ops/CMakeLists.txt
+--- a/operators/ucxx_ops/CMakeLists.txt
++++ b/operators/ucxx_ops/CMakeLists.txt
+@@ -11,30 +11,14 @@ add_library(isaac::operators::ucxx_ops ALIAS ucxx_ops)
+ include(isaac_deps/cuda)
+ include(isaac_deps/holoscan)
+
+-# UCX / UCXX come from the pip prebundle installed at Dockerfile build time
+-# (mirroring Isaac Sim's pip_ucx_prebundle approach; HSDK5 does not ship
+-# UCX/UCXX). Bypass find_package (RAPIDS' CMake configs pull a fragile
+-# transitive chain that fights HSDK5) and reference the wheel paths directly.
+-set(UCX_PREBUNDLE_PREFIX "/opt/ucx_prebundle")
++find_package(ucx REQUIRED CONFIG)
++find_package(ucxx REQUIRED CONFIG)
+
+ target_include_directories(ucxx_ops
+-  PUBLIC
+-    ${PROJECT_SOURCE_DIR}
+-    ${UCX_PREBUNDLE_PREFIX}/librmm/include
+-    ${UCX_PREBUNDLE_PREFIX}/libucx/include
+-    ${UCX_PREBUNDLE_PREFIX}/libucxx/include
+-    ${UCX_PREBUNDLE_PREFIX}/rapids_logger/include
++  PUBLIC ${PROJECT_SOURCE_DIR}
+   PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}
+ )
+
+-target_link_directories(ucxx_ops
+-  PUBLIC
+-    ${UCX_PREBUNDLE_PREFIX}/librmm/lib64
+-    ${UCX_PREBUNDLE_PREFIX}/libucx/lib
+-    ${UCX_PREBUNDLE_PREFIX}/libucxx/lib64
+-    ${UCX_PREBUNDLE_PREFIX}/rapids_logger/lib64
+-)
+-
+ # CUDA is public because the receiver template allocates and copies device buffers.
+ target_link_libraries(ucxx_ops
+   PUBLIC
+@@ -45,13 +29,8 @@ target_link_libraries(ucxx_ops
+     holoscan::robotics::schemas::joint
+     holoscan::robotics::schemas::wire
+     holoscan::sensor_io
+-    rapids_logger
+-    rmm
+-    ucm
+-    ucp
+-    ucs
+-    uct
+-    ucxx
++    ucxx::ucxx
++    ucx::ucs
+ )
+
+ if(ISAAC_BUILD_TESTS)

@@ -1,0 +1,41 @@
+From: Zachary Crandall <zcrandall@nvidia.com>
+Date: Wed, 9 Sep 2026 16:00:00 -0400
+Subject: [PATCH] cmake: use OE dependencies when cross-compiling
+
+The HSDK5 WBC operators use MatX.  Use the current package from the target
+sysroot instead of the legacy HSDK4 installation path.
+
+Unitree SDK2 bundles target libraries in its source tree.  Keep CMake from
+root-remapping that dependency's explicit library paths into the OE sysroot.
+
+Upstream-Status: Inappropriate [OE-specific]
+
+Signed-off-by: Zachary Crandall <zcrandall@nvidia.com>
+
+--- a/cmake/isaac_deps/matx.cmake
++++ b/cmake/isaac_deps/matx.cmake
+@@ -21,5 +21,5 @@
+ include(isaac_target_scope)
+
+ isaac_get_imported_targets_in_scope(ISAAC_TARGETS_BEFORE)
+-find_package(matx 1.0.0 REQUIRED CONFIG)
++find_package(matx 1.1 REQUIRED CONFIG)
+ isaac_promote_new_imported_targets(ISAAC_TARGETS_BEFORE)
+diff --git a/cmake/isaac_deps/unitree-sdk2.cmake b/cmake/isaac_deps/unitree-sdk2.cmake
+--- a/cmake/isaac_deps/unitree-sdk2.cmake
++++ b/cmake/isaac_deps/unitree-sdk2.cmake
+@@ -27,11 +27,14 @@ include(isaac_cpm_find_package)
+ set(_patches ${PROJECT_SOURCE_DIR}/third_party/unitree-sdk2/cxx20-template-id-destructor.patch)
+
++block()
++set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY NEVER)
+ isaac_cpm_find_package(
+   NAME unitree_sdk2
+   GITHUB_REPOSITORY unitreerobotics/unitree_sdk2
+   GIT_TAG ${ISAAC_UNITREE_SDK2_VERSION}
+   PATCH_COMMAND git apply --check --reverse ${_patches} || git apply ${_patches}
+   OPTIONS
+     "BUILD_EXAMPLES OFF"
+     "CMAKE_POLICY_VERSION_MINIMUM 3.10"
+ )
++endblock()

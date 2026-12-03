@@ -1,0 +1,20 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+set -eu
+
+for policy in /sys/devices/system/cpu/cpufreq/policy*; do
+    echo performance > "$policy/scaling_governor"
+done
+
+jetson_clocks
+
+# Some Thor drivers do not expose per-engine runtime power controls.
+for device in gpu-gpc-0 gpu-nvd-0; do
+    control="/sys/class/devfreq/$device/power/control"
+    if [ -e "$control" ]; then
+        echo on > "$control"
+    fi
+done
+
+echo ff > /proc/irq/default_smp_affinity
+echo ff > /sys/devices/virtual/workqueue/cpumask

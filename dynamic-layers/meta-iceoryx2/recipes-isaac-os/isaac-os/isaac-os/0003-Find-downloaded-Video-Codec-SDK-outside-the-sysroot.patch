@@ -1,0 +1,19 @@
+Subject: [PATCH] cmake: find downloaded Video Codec SDK outside sysroot
+
+The SDK is unpacked into CPM_SOURCE_CACHE outside the target sysroot. CMake's
+cross-compilation root-path policy otherwise hides that explicit path.
+
+Upstream-Status: Pending
+
+--- a/cmake/isaac_deps/nvidia-video-codec.cmake
++++ b/cmake/isaac_deps/nvidia-video-codec.cmake
+@@ -16,8 +16,9 @@
+ find_path(NVC_SDK_DIR REQUIRED
+   NAMES Samples/NvCodec/NvEncoder/NvEncoder.cpp
+   HINTS "${NVC_SDK_ROOT}" ENV NVC_SDK_ROOT
+   PATHS /opt/nvidia/video-codec-sdk/13.0.37
++  NO_CMAKE_FIND_ROOT_PATH
+ )
+ set(NVC_CODEC_DIR "${NVC_SDK_DIR}/Samples/NvCodec")
+
+ # Common interface library

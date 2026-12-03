@@ -1,0 +1,24 @@
+Subject: [PATCH] cmake: find downloaded cuVSLAM outside the sysroot
+
+The fallback archive is extracted into ISAAC_RESOURCE_CACHE, which is outside
+the target sysroot. CMake's cross-compilation root-path policy otherwise
+prepends the sysroot even with NO_DEFAULT_PATH and hides both extracted paths.
+
+Upstream-Status: Pending
+
+--- a/cmake/isaac_deps/cuvslam.cmake
++++ b/cmake/isaac_deps/cuvslam.cmake
+@@ -87,6 +87,7 @@
+   HINTS "${cuvslam_CONTENT_DIR}"
+   PATH_SUFFIXES include
+   NO_DEFAULT_PATH
++  NO_CMAKE_FIND_ROOT_PATH
+   REQUIRED
+ )
+
+@@ -97,4 +98,5 @@ find_library(CUVSLAM_LIBRARY
+   HINTS "${cuvslam_CONTENT_DIR}/bin"
+   NO_DEFAULT_PATH
++  NO_CMAKE_FIND_ROOT_PATH
+   REQUIRED
+ )

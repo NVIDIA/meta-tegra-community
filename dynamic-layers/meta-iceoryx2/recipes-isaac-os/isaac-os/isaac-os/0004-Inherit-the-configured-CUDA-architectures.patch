@@ -1,0 +1,51 @@
+Subject: [PATCH] cmake: inherit the configured CUDA architectures
+
+Using CUDA_ARCHITECTURES native requires a target GPU on the build host and
+cannot work while cross-compiling. Let these targets inherit the architecture
+selected by the toolchain (Thor sm_110 in the OE build).
+
+Upstream-Status: Pending
+
+diff --git a/applications/robot_control_benchmark/CMakeLists.txt b/applications/robot_control_benchmark/CMakeLists.txt
+index 92c7913d..cbdf1ea5 100644
+--- a/applications/robot_control_benchmark/CMakeLists.txt
++++ b/applications/robot_control_benchmark/CMakeLists.txt
+@@ -41,9 +41,6 @@ target_compile_options(robot_control_benchmark
+     $<$<COMPILE_LANGUAGE:CXX>:-O2>
+ )
+ target_include_directories(robot_control_benchmark PRIVATE ${PROJECT_SOURCE_DIR})
+-# A list containing sm_50 breaks CUDA 13 nvcc, so pin this target the way the sibling
+-# GPU operators do rather than inheriting a global list.
+-set_target_properties(robot_control_benchmark PROPERTIES CUDA_ARCHITECTURES native)
+ target_link_libraries(robot_control_benchmark
+   PRIVATE
+     CLI11::CLI11
+diff --git a/operators/so101_reach/CMakeLists.txt b/operators/so101_reach/CMakeLists.txt
+index cba0afe3..c222c753 100644
+--- a/operators/so101_reach/CMakeLists.txt
++++ b/operators/so101_reach/CMakeLists.txt
+@@ -33,9 +33,6 @@ target_link_libraries(so101_reach_fused_op
+     CUDA::cudart
+     TensorRT::nvinfer
+ )
+-set_target_properties(so101_reach_fused_op PROPERTIES
+-  CUDA_ARCHITECTURES native
+-)
+
+ if(ISAAC_BUILD_TESTS)
+   add_subdirectory(tests)
+diff --git a/common/robot_control_benchmark/CMakeLists.txt b/common/robot_control_benchmark/CMakeLists.txt
+--- a/common/robot_control_benchmark/CMakeLists.txt
++++ b/common/robot_control_benchmark/CMakeLists.txt
+@@ -58,10 +58,7 @@
+       CUDA::cudart
+       GTest::gtest_main
+   )
+-  # A list containing sm_50 breaks CUDA 13 nvcc, so pin this target the way the sibling
+-  # GPU operators do rather than inheriting a global list.
+-  set_target_properties(robot_control_gpu_motion_ik_test PROPERTIES CUDA_ARCHITECTURES native)
+-
++
+   add_test(NAME robot_control_gpu_motion_ik_test COMMAND robot_control_gpu_motion_ik_test)
+   set_tests_properties(robot_control_gpu_motion_ik_test PROPERTIES
+     LABELS "cpp;common;gpu"

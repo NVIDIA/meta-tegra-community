@@ -1,0 +1,49 @@
+From: Zachary Crandall <zcrandall@nvidia.com>
+Subject: [PATCH] Consume pre-fetched resources without CMake network access
+
+BitBake owns resource fetching and checksum validation. Copy the pinned local
+files into the normal resource cache and retain upstream's hash verification,
+extraction and deployment links. Fail immediately if a resource was not fetched.
+Pass the local resource directory to build-time resource scripts as well.
+
+Upstream-Status: Inappropriate [OE-specific resource staging]
+Signed-off-by: Zachary Crandall <zcrandall@nvidia.com>
+
+diff --git a/cmake/isaac_add_resource.cmake b/cmake/isaac_add_resource.cmake
+index c4a69ff1..394132c4 100644
+--- a/cmake/isaac_add_resource.cmake
++++ b/cmake/isaac_add_resource.cmake
+@@ -150,6 +150,7 @@ function(isaac_add_resource target_name)
+     set(_ensure_args
+       -DURL=${RESOURCE_URL}
+       -DRESOURCE_LABEL=${target_name}
++      -DISAAC_RESOURCE_SOURCE_DIR=${ISAAC_RESOURCE_SOURCE_DIR}
+       -DCACHE_DIR=${_cache_dir}
+     )
+     if(RESOURCE_KEEP_ARCHIVE)
+diff --git a/cmake/isaac_resource_helpers.cmake b/cmake/isaac_resource_helpers.cmake
+index 540e4c40..dc351f6b 100644
+--- a/cmake/isaac_resource_helpers.cmake
++++ b/cmake/isaac_resource_helpers.cmake
+@@ -554,11 +554,16 @@ function(isaac_resource_ensure_downloaded)
+   if(NOT DEFINED ARG_RESOURCE_LABEL OR "${ARG_RESOURCE_LABEL}" STREQUAL "")
+     message(FATAL_ERROR "RESOURCE_LABEL is not defined.")
+   endif()
+-  isaac_resource_download(
+-    URL "${ARG_URL}"
+-    DEST_FILE "${ARG_DEST_FILE}"
+-    EXPECTED_HASH "${ARG_EXPECTED_HASH}"
+-  )
++  # Consume only the checksum-pinned file fetched by BitBake.
++  string(REGEX REPLACE "^[^=]+=" "" _hash "${ARG_EXPECTED_HASH}")
++  get_filename_component(_filename "${ARG_URL}" NAME)
++  set(_source "${ISAAC_RESOURCE_SOURCE_DIR}/${_hash}-${_filename}")
++  if(NOT ISAAC_RESOURCE_SOURCE_DIR OR NOT EXISTS "${_source}")
++    message(FATAL_ERROR "Missing BitBake-fetched resource: ${_source}")
++  endif()
++  get_filename_component(_parent "${ARG_DEST_FILE}" DIRECTORY)
++  file(MAKE_DIRECTORY "${_parent}")
++  file(COPY_FILE "${_source}" "${ARG_DEST_FILE}")
+ endfunction()
+
+ # isaac_resource_ensure_verified: Ensure a file is downloaded and hash-verified.

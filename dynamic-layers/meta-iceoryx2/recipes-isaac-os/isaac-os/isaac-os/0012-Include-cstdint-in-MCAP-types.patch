@@ -1,0 +1,17 @@
+Subject: [PATCH] mcap: include cstdint for fixed-width integer types
+
+The test-enabled build compiles MCAP directly, without the application's
+transitive standard headers. GCC 16 requires the defining header.
+
+Upstream-Status: Pending
+
+--- a/third_party/oe/mcap/cpp/mcap/include/mcap/types.hpp
++++ b/third_party/oe/mcap/cpp/mcap/include/mcap/types.hpp
+@@ -3,6 +3,7 @@
+ #include "errors.hpp"
+ #include "visibility.hpp"
+ #include <cstddef>
++#include <cstdint>
+ #include <functional>
+ #include <limits>
+ #include <memory>

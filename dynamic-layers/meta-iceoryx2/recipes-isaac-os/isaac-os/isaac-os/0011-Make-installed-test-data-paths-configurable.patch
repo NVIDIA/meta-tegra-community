@@ -1,0 +1,133 @@
+Subject: [PATCH] Make installed test data paths configurable
+
+Retain source-tree defaults for native tests and allow the OE ptest package
+to use the deployed application configurations and models. Include CTest
+to export the default timeout alongside the registered test commands.
+Allow TensorRT tests to write outputs in their writable target working
+directory while preserving the native build-directory default.
+
+Upstream-Status: Pending
+
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -64,7 +64,9 @@
+ ##############################################################################
+
+ if(ISAAC_BUILD_TESTS)
+-  enable_testing()
++  include(CTest)
++  set(ISAAC_TEST_DATA_ROOT "${PROJECT_SOURCE_DIR}" CACHE PATH
++      "Root of the configuration and model files used by tests")
+   message(STATUS "CTest enabled: registering tests.")
+   include(isaac_deps/gtest)
+   add_subdirectory(cmake/tests)
+--- a/operators/so101_reach/tests/CMakeLists.txt
++++ b/operators/so101_reach/tests/CMakeLists.txt
+@@ -14,7 +14,7 @@
+ )
+ target_compile_definitions(test_so101_reach_fused_op
+   PRIVATE
+-    SO101_REACH_MODEL_PATH="${PROJECT_SOURCE_DIR}/data/grip_reach_delta_policy_onnx/policy_fingertip_delta.onnx"
++    SO101_REACH_MODEL_PATH="${ISAAC_TEST_DATA_ROOT}/data/grip_reach_delta_policy_onnx/policy_fingertip_delta.onnx"
+ )
+ target_link_libraries(test_so101_reach_fused_op
+   PRIVATE
+--- a/applications/so101_sinus_motion/tests/CMakeLists.txt
++++ b/applications/so101_sinus_motion/tests/CMakeLists.txt
+@@ -9,7 +9,7 @@
+ )
+ target_compile_definitions(test_so101_sinus_params_config
+   PRIVATE
+-    "SO101_SINUS_CONFIG=\"${CMAKE_CURRENT_SOURCE_DIR}/../config/so101_sinus_motion_config.yaml\""
++    "SO101_SINUS_CONFIG=\"${ISAAC_TEST_DATA_ROOT}/applications/so101_sinus_motion/config/so101_sinus_motion_config.yaml\""
+ )
+ target_link_libraries(test_so101_sinus_params_config
+   PRIVATE
+--- a/applications/wbc_g1/tests/CMakeLists.txt
++++ b/applications/wbc_g1/tests/CMakeLists.txt
+@@ -14,7 +14,7 @@
+
+ add_executable(test_wbc_params_config test_wbc_params_config.cc)
+ target_compile_definitions(test_wbc_params_config PRIVATE
+-  "ISAAC_WBC_CANONICAL_CONFIG=\"${PROJECT_SOURCE_DIR}/applications/wbc_g1/config/wbc_g1_config.yaml\""
++  "ISAAC_WBC_CANONICAL_CONFIG=\"${ISAAC_TEST_DATA_ROOT}/applications/wbc_g1/config/wbc_g1_config.yaml\""
+ )
+ target_include_directories(test_wbc_params_config PRIVATE ${PROJECT_SOURCE_DIR})
+ target_link_libraries(test_wbc_params_config
+--- a/applications/so101_reach/tests/CMakeLists.txt
++++ b/applications/so101_reach/tests/CMakeLists.txt
+@@ -6,7 +6,7 @@
+ add_executable(test_so101_reach_params_config test_so101_reach_params_config.cc)
+ target_compile_definitions(test_so101_reach_params_config
+   PRIVATE
+-    "SO101_REACH_CONFIG=\"${CMAKE_CURRENT_SOURCE_DIR}/../config/so101_reach_config.yaml\""
++    "SO101_REACH_CONFIG=\"${ISAAC_TEST_DATA_ROOT}/applications/so101_reach/config/so101_reach_config.yaml\""
+ )
+ target_link_libraries(test_so101_reach_params_config
+   PRIVATE
+--- a/applications/gr00t_n1_7_wbc_g1/tests/CMakeLists.txt
++++ b/applications/gr00t_n1_7_wbc_g1/tests/CMakeLists.txt
+@@ -34,8 +34,8 @@
+   TIMEOUT 30
+ )
+ target_compile_definitions(test_gr00t_wbc_config PRIVATE
+-  "ISAAC_GR00T_APPLICATION_CONFIG=\"${PROJECT_SOURCE_DIR}/applications/gr00t_n1_7_wbc_g1/config/control.yaml\""
+-  "ISAAC_GR00T_MODEL_CONFIG=\"${PROJECT_SOURCE_DIR}/operators/gr00t_n1_7/config/n1_7_g1.yaml\""
++  "ISAAC_GR00T_APPLICATION_CONFIG=\"${ISAAC_TEST_DATA_ROOT}/applications/gr00t_n1_7_wbc_g1/config/control.yaml\""
++  "ISAAC_GR00T_MODEL_CONFIG=\"${ISAAC_TEST_DATA_ROOT}/operators/gr00t_n1_7/config/n1_7_g1.yaml\""
+ )
+ target_link_libraries(test_gr00t_wbc_config
+   PRIVATE
+@@ -58,8 +58,8 @@
+
+ add_executable(test_gr00t_wbc_real_config test_real_config.cc)
+ target_compile_definitions(test_gr00t_wbc_real_config PRIVATE
+-  "ISAAC_GR00T_WBC_CONFIG=\"${PROJECT_SOURCE_DIR}/applications/gr00t_n1_7_wbc_g1/config/control.yaml\""
+-  "ISAAC_GR00T_MODEL_CONFIG=\"${PROJECT_SOURCE_DIR}/operators/gr00t_n1_7/config/n1_7_g1.yaml\""
++  "ISAAC_GR00T_WBC_CONFIG=\"${ISAAC_TEST_DATA_ROOT}/applications/gr00t_n1_7_wbc_g1/config/control.yaml\""
++  "ISAAC_GR00T_MODEL_CONFIG=\"${ISAAC_TEST_DATA_ROOT}/operators/gr00t_n1_7/config/n1_7_g1.yaml\""
+ )
+ target_link_libraries(test_gr00t_wbc_real_config
+   PRIVATE
+--- a/common/tensorrt_engine/tests/CMakeLists.txt
++++ b/common/tensorrt_engine/tests/CMakeLists.txt
+@@ -5,10 +5,13 @@
+
+ # -- tensorrt_engine_test ------------------------------------------------------
+
++set(ISAAC_TEST_OUTPUT_DIR "${CMAKE_CURRENT_BINARY_DIR}" CACHE STRING
++    "Writable directory for TensorRT test output")
++
+ add_executable(tensorrt_engine_test tensorrt_engine_test.cc)
+ target_compile_definitions(tensorrt_engine_test PRIVATE
+-  TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata"
+-  TEST_OUTPUT_DIR="${CMAKE_CURRENT_BINARY_DIR}"
++  TEST_DATA_DIR="${ISAAC_TEST_DATA_ROOT}/common/tensorrt_engine/tests/testdata"
++  TEST_OUTPUT_DIR="${ISAAC_TEST_OUTPUT_DIR}"
+ )
+ target_link_libraries(tensorrt_engine_test
+   PRIVATE
+--- a/operators/agile_wbc/tests/CMakeLists.txt
++++ b/operators/agile_wbc/tests/CMakeLists.txt
+@@ -11,8 +11,8 @@
+ set(_ctest_skip_return_code 77)
+ target_compile_definitions(test_agile_wbc PRIVATE
+   ISAAC_CTEST_SKIP_RETURN_CODE=${_ctest_skip_return_code}
+-  "ISAAC_WBC_QUAT_TEST_MODEL=\"${CMAKE_CURRENT_SOURCE_DIR}/testdata/agile_wbc_quat_stub.onnx\""
++  "ISAAC_WBC_QUAT_TEST_MODEL=\"${ISAAC_TEST_DATA_ROOT}/operators/agile_wbc/tests/testdata/agile_wbc_quat_stub.onnx\""
+-  "ISAAC_WBC_TEST_MODEL=\"${CMAKE_CURRENT_SOURCE_DIR}/testdata/agile_wbc_stub.onnx\""
++  "ISAAC_WBC_TEST_MODEL=\"${ISAAC_TEST_DATA_ROOT}/operators/agile_wbc/tests/testdata/agile_wbc_stub.onnx\""
+ )
+ target_include_directories(test_agile_wbc PRIVATE ${PROJECT_SOURCE_DIR})
+ target_link_libraries(test_agile_wbc
+--- a/operators/gr00t_n1_7/tests/CMakeLists.txt
++++ b/operators/gr00t_n1_7/tests/CMakeLists.txt
+@@ -23,7 +23,7 @@
+ add_executable(test_gr00t_multicamera_op test_gr00t_multicamera_op.cc)
+ configure_file(testdata/three_camera.onnx three_camera.onnx COPYONLY)
+ target_compile_definitions(test_gr00t_multicamera_op PRIVATE
+-  TEST_CAMERA_MODEL="${CMAKE_CURRENT_BINARY_DIR}/three_camera.onnx"
++  TEST_CAMERA_MODEL="${ISAAC_TEST_DATA_ROOT}/operators/gr00t_n1_7/tests/testdata/three_camera.onnx"
+ )
+ target_link_libraries(test_gr00t_multicamera_op PRIVATE
+   CUDA::cudart

@@ -1,0 +1,31 @@
+Subject: [PATCH] cuvslam: include standard types before vendor headers
+
+cuVSLAM's headers use uint8_t without including cstdint. GCC 16 no longer
+provides it through the vendor header's other standard-library includes.
+Load our existing standard headers first so all cuVSLAM operator consumers
+have the required types available.
+
+Upstream-Status: Pending
+
+diff --git a/operators/cuvslam/cuvslam_op.h b/operators/cuvslam/cuvslam_op.h
+index cc32141..be77e59 100644
+--- a/operators/cuvslam/cuvslam_op.h
++++ b/operators/cuvslam/cuvslam_op.h
+@@ -19,8 +19,6 @@
+ #ifndef ISAAC_OS_OPERATORS_CUVSLAM_CUVSLAM_OP_H
+ #define ISAAC_OS_OPERATORS_CUVSLAM_CUVSLAM_OP_H
+
+-#include <cuvslam/cuvslam_gpu.h>
+-
+ #include <array>
+ #include <chrono>
+ #include <cstddef>
+@@ -31,6 +29,8 @@
+ #include <string>
+ #include <vector>
+
++#include <cuvslam/cuvslam_gpu.h>
++
+ #include <holoscan/core/execution_context.hpp>
+ #include <holoscan/core/operator.hpp>
+ #include <holoscan/core/operator_spec.hpp>

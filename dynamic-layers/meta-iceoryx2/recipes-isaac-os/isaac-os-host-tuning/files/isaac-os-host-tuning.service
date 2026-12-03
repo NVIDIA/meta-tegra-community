@@ -1,0 +1,12 @@
+[Unit]
+Description=Apply Isaac OS benchmark host settings
+Requires=nvpmodel.service systemd-sysctl.service
+After=nvpmodel.service systemd-sysctl.service
+
+[Service]
+Type=oneshot
+ExecStart=@LIBEXECDIR@/isaac-os-host-tuning
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
