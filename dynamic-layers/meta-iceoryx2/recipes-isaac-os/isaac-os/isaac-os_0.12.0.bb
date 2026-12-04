@@ -31,6 +31,7 @@ SRC_URI = " \
     file://0010-Use-BitBake-fetched-resources-offline.patch \
     file://0011-Make-installed-test-data-paths-configurable.patch \
     file://0012-Include-cstdint-in-MCAP-types.patch \
+    file://0013-tests-Skip-Git-backed-provenance-fixtures.patch \
     file://run-ptest \
     file://gen-ctest-manifest.py \
     file://ctest-replay.py \
@@ -48,12 +49,19 @@ require isaac-os-sources.inc
 
 isaac_patch_dependencies() {
     # CPM's local-source override skips PATCH_COMMAND. Apply the same upstream
-    # compatibility patches here, before CMake consumes these source trees.
-    git -C ${ISAAC_DEPS_PATH}/ftservo_sdk apply ${S}/third_party/ftservo/bounded-serial-read.patch
-    git -C ${ISAAC_DEPS_PATH}/unitree_sdk2 apply ${S}/third_party/unitree-sdk2/cxx20-template-id-destructor.patch
-    git -C ${ISAAC_DEPS_PATH}/mcap_builder apply \
+    # compatibility patches here; reverse checks make repeated patch tasks safe.
+    git -C ${ISAAC_DEPS_PATH}/ftservo_sdk apply --check --reverse \
+        ${S}/third_party/ftservo/bounded-serial-read.patch || \
+        git -C ${ISAAC_DEPS_PATH}/ftservo_sdk apply ${S}/third_party/ftservo/bounded-serial-read.patch
+    git -C ${ISAAC_DEPS_PATH}/unitree_sdk2 apply --check --reverse \
+        ${S}/third_party/unitree-sdk2/cxx20-template-id-destructor.patch || \
+        git -C ${ISAAC_DEPS_PATH}/unitree_sdk2 apply ${S}/third_party/unitree-sdk2/cxx20-template-id-destructor.patch
+    git -C ${ISAAC_DEPS_PATH}/mcap_builder apply --check --reverse \
         ${S}/third_party/mcap_builder/use_libzstd_static_target.patch \
-        ${S}/third_party/mcap_builder/switch_mcap_dependency_download_to_git_clone.patch
+        ${S}/third_party/mcap_builder/switch_mcap_dependency_download_to_git_clone.patch || \
+        git -C ${ISAAC_DEPS_PATH}/mcap_builder apply \
+            ${S}/third_party/mcap_builder/use_libzstd_static_target.patch \
+            ${S}/third_party/mcap_builder/switch_mcap_dependency_download_to_git_clone.patch
 }
 do_patch[postfuncs] += "isaac_patch_dependencies"
 
@@ -65,6 +73,13 @@ EXTRA_OECMAKE:append = " \
 "
 
 ISAAC_INSTALL_PATH = "/opt/nvidia/isaac-os"
+
+# Resolve private recording libraries at link time without embedding build paths.
+LDFLAGS:append = " \
+    -Wl,-rpath-link,${B}/modules/robotics/isaac_os/image_schema \
+    -Wl,-rpath-link,${B}/modules/robotics/isaac_os/nv_video_decoder \
+    -Wl,-rpath-link,${B}/modules/robotics/isaac_os/nv_video_encoder \
+"
 
 EXTRA_OECMAKE:append = " \
     -DCMAKE_INSTALL_PREFIX=${ISAAC_INSTALL_PATH} \

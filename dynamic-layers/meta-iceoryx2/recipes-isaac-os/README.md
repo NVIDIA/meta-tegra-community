@@ -17,7 +17,8 @@ ptest-runner -t 7200 isaac-os
 ```
 
 The target test package skips build-host integration tests;
-it does not require Git in the image.
+it does not require Git in the image. Git-backed provenance fixtures are
+disabled individually; the remaining campaign tests still run.
 
 ## Host optimization for AGX Thor T5000
 
