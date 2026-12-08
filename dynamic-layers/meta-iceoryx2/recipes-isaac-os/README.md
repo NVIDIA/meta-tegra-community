@@ -1,6 +1,6 @@
 ## Isaac OS
 
-`isaac-os` provides Isaac OS v0.12-rc2 and its pinned
+`isaac-os` provides Isaac OS v0.12-rc3 and its pinned
 application resources. It uses the packaged Holoscan SDK, Holoscan Camera,
 and iceoryx2 libraries. These recipes are available only when
 meta-iceoryx2 is in the build.
