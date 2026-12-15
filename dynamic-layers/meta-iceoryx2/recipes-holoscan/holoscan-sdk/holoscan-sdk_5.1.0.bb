@@ -14,7 +14,6 @@ SRC_URI = " \
     file://0007-benchmark-Install-the-python_payload_conversion-modules.patch \
     file://0008-tests-Allow-installing-the-C-ctest-entries-programs.patch \
     file://0009-python-Build-the-testing-module-with-NOSTRIP.patch \
-    file://0010-cmake-use-CUDA-toolkit-CCCL-3.2-for-OE.patch \
     file://0011-tests-Use-installed-inference-fixtures.patch \
     file://0012-tests-Keep-build-paths-out-of-CUDA-test-cubins.patch \
     file://oe-providers.cmake \
@@ -149,7 +148,8 @@ def holoscan_install_components(d):
     testing = "testing" in enabled
 
     components = ["holoscan-core", "holoscan-sensor-io", "holoscan-holomq"]
-    # Packaged runtime benchmarks and ptests link these native adapters.
+    # SDK 5.1 uses holoscan-essential for the readiness benchmark and runtime
+    # tests, and holoscan-rdma-readiness for the RDMA readiness test.
     components += ["holoscan-essential", "holoscan-rdma-readiness"]
     components += ["holoscan-%s" % m for m in modules]
     if testing:
@@ -466,7 +466,7 @@ holoscan_python_ptest() {
         --output ${D}${PTEST_PATH}/python.manifest.json
 }
 
-# Keep the explicit HoloMQ runtime provider dependency for package installation.
+# HoloMQ requires the iceoryx2 C runtime.
 RDEPENDS:${PN} += "iceoryx2-c"
 # python3-core and python3-json for ctest-replay.py; iceoryx2-c for the HoloMQ suites;
 # cmake for the ctest entries that run a cmake -P driver or cmake -E env.

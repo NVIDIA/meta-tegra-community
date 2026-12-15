@@ -23,7 +23,6 @@ inherit cmake cuda python3-dir python3targetconfig ptest
 DEPENDS += "cuda-nvtx cuda-culibos python3-nanobind dlpack"
 DEPENDS += "${@bb.utils.contains('PTEST_ENABLED', '1', 'googletest openssl zlib', '', d)}"
 
-# Use the complete nanobind CMake package staged with its Python module.
 EXTRA_OECMAKE += " \
     -DCMAKE_BUILD_TYPE=Release \
     -DBUILD_LIB=ON \

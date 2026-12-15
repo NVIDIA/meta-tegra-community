@@ -41,8 +41,9 @@ instead of fetching a private copy.
 - Add NOSTRIP to nanobind_add_module: nanobind links release builds
   with -Wl,-s, leaving nothing to split into -dbg.
 
-Refresh the OE integration for the selected SDK 5.1 RC. Retain the
-CCCL 3.3.3 interface minimum and its upstream installed lookup.
+Use the staged CUDA Toolkit CCCL 3.2.0 for the SDK and standalone
+examples. Propagate that minimum to the installed Core lookup and
+require the staged package at configure time.
 
 Use the SDK installed-provider lookup unchanged. The recipe requires the
 matching staged Holoscan iceoryx2 fork; retire the older callback probe.
@@ -1001,3 +1002,51 @@ index d40a8ebbe..b6a527766 100644
  gtest_discover_tests(config_io_test
      DISCOVERY_MODE PRE_TEST
      TEST_PREFIX CONFIG_IO.
+diff --git a/cmake/deps/cccl.cmake b/cmake/deps/cccl.cmake
+index 79f9b812d..b14909b60 100644
+--- a/cmake/deps/cccl.cmake
++++ b/cmake/deps/cccl.cmake
+@@ -4,14 +4,15 @@
+ include_guard(GLOBAL)
+ 
+ # CCCL is part of the public Core interface and a dependency of MatX.
+-set(CCCL_REQUESTED_VERSION 3.3.3)
++# CUDA 13.2 stages CCCL 3.2.0 in the OpenEmbedded recipe sysroot.
++set(CCCL_REQUESTED_VERSION 3.2.0)
+ # Share the acquisition minimum with the installed-package template outside this dependency scope.
+ set(CCCL_REQUESTED_VERSION "${CCCL_REQUESTED_VERSION}" PARENT_SCOPE)
+ 
+ # Try to find system CCCL in the build container first.
+ # Subsequent RAPIDS CPM components (MatX) can get confused
+ # if both a compatible system and cache CCCL are present.
+-find_package(CCCL ${CCCL_REQUESTED_VERSION} CONFIG QUIET
++find_package(CCCL ${CCCL_REQUESTED_VERSION} CONFIG REQUIRED
+     COMPONENTS Thrust CUB libcudacxx
+     PATHS
+         /usr/local/cuda/lib64/cmake
+diff --git a/examples/hello_cccl/cpp/CMakeLists.min.txt b/examples/hello_cccl/cpp/CMakeLists.min.txt
+index 68ac6e296..fb5d69e84 100644
+--- a/examples/hello_cccl/cpp/CMakeLists.min.txt
++++ b/examples/hello_cccl/cpp/CMakeLists.min.txt
+@@ -19,7 +19,7 @@ find_package(holoscan
+     REQUIRED
+ )
+ 
+-find_package(CCCL 3.3.3 CONFIG REQUIRED)
++find_package(CCCL 3.2.0 CONFIG REQUIRED)
+ 
+ add_executable(hello_cccl hello_cccl.cu)
+ target_compile_features(hello_cccl PRIVATE cxx_std_20 cuda_std_20)
+diff --git a/examples/hello_matx/cpp/CMakeLists.min.txt b/examples/hello_matx/cpp/CMakeLists.min.txt
+index 4d43af42f..e3471dc1a 100644
+--- a/examples/hello_matx/cpp/CMakeLists.min.txt
++++ b/examples/hello_matx/cpp/CMakeLists.min.txt
+@@ -19,7 +19,7 @@ find_package(holoscan
+     REQUIRED
+ )
+ 
+-find_package(CCCL 3.3.3 CONFIG REQUIRED)
++find_package(CCCL 3.2.0 CONFIG REQUIRED)
+ # Use an installed MatX when CMake finds one (for example through CMAKE_PREFIX_PATH or matx_DIR);
+ # otherwise download the MatX revision the SDK is tested with (see cmake/deps/matx.cmake).
+ # FIND_PACKAGE_ARGS enables the find_package(matx CONFIG) attempt; without it, FetchContent's

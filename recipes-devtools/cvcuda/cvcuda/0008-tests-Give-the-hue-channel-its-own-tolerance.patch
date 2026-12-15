@@ -27,7 +27,7 @@ Upstream-Status: Pending
 Signed-off-by: Ilies CHERGUI <ichergui@nvidia.com>
 
 diff --git a/tests/cvcuda/system/TestOpCvtColor.cpp b/tests/cvcuda/system/TestOpCvtColor.cpp
-index 8d138fd70..a6167dbfc 100644
+index 8d138fd70..75b8f27f2 100644
 --- a/tests/cvcuda/system/TestOpCvtColor.cpp
 +++ b/tests/cvcuda/system/TestOpCvtColor.cpp
 @@ -569,12 +569,17 @@ static void verifyOutput(nvcv::Tensor srcTensor, nvcv::ImageFormat srcFrmt,
@@ -40,8 +40,7 @@ index 8d138fd70..a6167dbfc 100644
 +            double hueDiff = maxDiff * range;
              if constexpr (sizeof(T) == 1)
              {
--                range = full ? 256.0 : 180.0;
-+                range   = full ? 256.0 : 180.0;
+                 range = full ? 256.0 : 180.0;
 +                hueDiff = maxDiff;
              }
  
