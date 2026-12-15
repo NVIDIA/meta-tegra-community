@@ -1,6 +1,6 @@
 ## Isaac OS
 
-`isaac-os` provides Isaac OS v0.12-rc3 and its pinned
+`isaac-os` provides the Isaac OS `public/v0.12-rc4` snapshot and its pinned
 application resources. It uses the packaged Holoscan SDK, Holoscan Camera,
 and iceoryx2 libraries. These recipes are available only when
 meta-iceoryx2 is in the build.
@@ -17,8 +17,8 @@ ptest-runner -t 7200 isaac-os
 ```
 
 The target test package skips build-host integration tests;
-it does not require Git in the image. Git-backed provenance fixtures are
-disabled individually; the remaining campaign tests still run.
+it does not require Git in the image. The Git-backed provenance fixture is
+disabled individually; the remaining tests still run.
 
 ## Host optimization for AGX Thor T5000
 

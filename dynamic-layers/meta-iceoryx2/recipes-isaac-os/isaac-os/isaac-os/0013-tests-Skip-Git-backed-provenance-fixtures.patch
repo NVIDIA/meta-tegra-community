@@ -1,21 +1,11 @@
-Subject: [PATCH] tests: skip Git-backed provenance fixtures in target ptest
+Subject: [PATCH] tests: skip Git-backed provenance fixture in target ptest
 
-The target test package does not install Git. Skip only the fixtures that
-create real repositories, preserving the remaining campaign checks.
+The target test package does not install Git. Skip the fixture that creates
+a real repository, preserving the remaining campaign checks.
 
 Upstream-Status: Inappropriate [OE-specific]
 Signed-off-by: Zachary Crandall <zcrandall@nvidia.com>
 
---- a/applications/robot_control_benchmark/tests/test_cpu_campaign.py
-+++ b/applications/robot_control_benchmark/tests/test_cpu_campaign.py
-@@ -1251,6 +1251,7 @@
-             rows = list(csv.DictReader(stream))
-         self.assertEqual({row['scenario'] for row in rows}, {'clean', 'contended', 'isolated'})
-
-+    @unittest.skip("requires Git; disabled for target ptest")
-     def test_provenance_pins_image_and_hashes_mounted_binary(self):
-         """A mutable tag must resolve to the image ID; binary changes must change evidence."""
-         binary = self.repo / (
 --- a/applications/robot_control_benchmark_mixed_criticality/tests/test_evidence.py
 +++ b/applications/robot_control_benchmark_mixed_criticality/tests/test_evidence.py
 @@ -112,6 +112,7 @@

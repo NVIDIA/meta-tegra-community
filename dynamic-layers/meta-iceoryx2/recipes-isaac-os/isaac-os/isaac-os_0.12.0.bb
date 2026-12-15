@@ -1,5 +1,5 @@
 SUMMARY = "NVIDIA Isaac OS"
-PV = "0.12.0~rc3"
+PV = "0.12.0~rc4"
 HOMEPAGE = "https://developer.nvidia.com/isaac"
 LICENSE = "Apache-2.0"
 LIC_FILES_CHKSUM = "file://LICENSE.txt;md5=c6b67b7f728047a0fdcffa59fb9a549c"
@@ -20,7 +20,7 @@ DEPENDS += "${@bb.utils.contains('DISTRO_FEATURES', 'ptest', 'googletest', '', d
 # Supply GITLAB_API_TOKEN in private local.conf or via BitBake's environment
 # passthrough. The token needs read_repository access to isaac-os-staging.
 SRC_URI = " \
-    git://gitlab-master.nvidia.com/isaac-applications-deployment/isaac-os-staging.git;protocol=https;nobranch=1;tag=v0.12-rc3;user=__token__:${GITLAB_API_TOKEN} \
+    git://gitlab-master.nvidia.com/isaac-applications-deployment/isaac-os-staging.git;protocol=https;nobranch=1;tag=public/v0.12-rc4;user=__token__:${GITLAB_API_TOKEN} \
     git://github.com/nvidia-holoscan/holohub.git;protocol=https;nobranch=1;tag=holoscan-sdk-4.6.0;name=holohub;destsuffix=${BP}/holohub \
     file://0001-Use-OE-provided-MatX.patch \
     file://0002-Find-downloaded-cuVSLAM-outside-the-sysroot.patch \
@@ -40,8 +40,8 @@ SRC_URI = " \
     file://oe-providers.cmake \
     file://zstdConfig.cmake \
 "
-# v0.12-rc3
-SRCREV = "795a688c4a795c744befd34ec230a995b16d2479"
+# public/v0.12-rc4
+SRCREV = "8a228c5cc01cd0557af39145791b386c4f8401d0"
 SRCREV_holohub = "fd24acef2b0ba64a66811708ab86d3a858a92412"
 SRCREV_FORMAT = "default_holohub"
 
