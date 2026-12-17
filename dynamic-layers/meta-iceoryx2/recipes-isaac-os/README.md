@@ -1,7 +1,8 @@
 ## Isaac OS
 
-`isaac-os` provides the Isaac OS `public/v0.12-rc5` snapshot and its pinned
-application resources. It uses the packaged Holoscan SDK, Holoscan Camera,
+`isaac-os` provides the Isaac OS `v0.12.0` release from
+<https://github.com/nvidia-isaac/isaac-os> and its pinned application
+resources. It uses the packaged Holoscan SDK, Holoscan Camera,
 and iceoryx2 libraries. These recipes are available only when
 meta-iceoryx2 is in the build.
 
